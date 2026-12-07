@@ -1,3 +1,1 @@
-from .ALNS import ALNS
-from .Result import Result
-from .State import State
+"""ALNS cho VRPTW giao hàng đô thị. Toàn bộ code dùng nằm trong alns/vrp/ (docs/alns.md)."""

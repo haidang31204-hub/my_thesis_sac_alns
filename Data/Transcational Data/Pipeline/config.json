@@ -1,0 +1,19 @@
+{
+ "duong_dan": {
+  "transactional": "..",
+  "master_data": "../../Master Data",
+  "library": "../Library",
+  "instances": "../Instances",
+  "cache": "cache"
+ },
+ "mau_ten_file_don_hang": "Daily Outbound Report Version *.xlsx",
+ "depot": {"lat": 10.930086745120674, "lng": 106.72886032794369, "ten": "Nhà máy"},
+ "suc_chua_xe_m3": 16,
+ "volume_dong_hang_toi_da_m3": 50,
+ "khop_ten_cua_hang": {
+  "chac_chan": 0.90, "cach_biet_chac_chan": 0.05,
+  "gan_dung": 0.75, "cach_biet_gan_dung": 0.10,
+  "toan_bo_file_toa_do": 0.92
+ },
+ "osrm": {"url": "https://router.project-osrm.org", "khoi": 50, "nghi_giay": 1.0}
+}

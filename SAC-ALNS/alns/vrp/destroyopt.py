@@ -1,371 +1,226 @@
+"""
+6 destroy operator theo contract docs/alns.md v1.7 (mục 2.2, 2.3; D3, D19).
+
+Mọi operator có dạng  op(state, rng, count=None)  và xóa ĐÚNG `count` lần ghé
+(hoặc tất cả lần ghé đang nằm trên route nếu ít hơn), rồi đưa chúng vào state.unassigned.
+    count = min(n, max(1, ceil(rho * n)), max_remove)      (OperatorBridge.removal_count)
+count = None (không qua registry, vd test cũ): lấy rho ngẫu nhiên trong [0.1, 0.5].
+
+Chỉ xóa khách đang nằm trên route: ở giai đoạn 1 request bank (state.unassigned) có thể
+đã có sẵn khách, các khách đó được giữ nguyên.
+"""
+import math
+
 import numpy as np
 from .initial import neighbors
 
-
-def get_destroy_params(dimension):
-    """
-    Set hyperparameters for destroy operators based on problem scale
-
-    Parameters:
-        dimension: Number of problem nodes (including depot)
-    Returns:
-        Dictionary containing various hyperparameters
-    """
-    # Actual number of customers (excluding depot)
-    n_customers = dimension - 1
-
-    # Base destruction ratio (percentage of total customers)
-    if n_customers <= 20:
-        base_destroy_ratio = 0.2  # Small-scale problems can destroy larger proportion
-    elif n_customers <= 50:
-        base_destroy_ratio = 0.15
-    elif n_customers <= 100:
-        base_destroy_ratio = 0.1
-    else:
-        base_destroy_ratio = 0.05  # Large-scale problems need smaller destruction ratio
-
-    params = {
-        # Random Removal
-        "random_removal": {
-            "min_destruction": base_destroy_ratio * 0.5,
-            "max_destruction": base_destroy_ratio,
-        },
-        # String Removal
-        "string_removal": {
-            "max_string_removals": max(2, int(n_customers * 0.04)),  # Minimum 2 routes
-            "max_string_size": max(4, int(n_customers * 0.12)),  # Minimum 4 customers
-        },
-        # Related Removal
-        "related_removal": {
-            "min_removals": max(3, int(n_customers * base_destroy_ratio * 0.5)),
-            "max_removals": max(5, int(n_customers * base_destroy_ratio)),
-        },
-        # Worst Removal
-        "worst_removal": {
-            "min_removals": max(3, int(n_customers * base_destroy_ratio * 0.5)),
-            "max_removals": max(5, int(n_customers * base_destroy_ratio)),
-            "randomization_factor": 0.6
-            if n_customers < 50
-            else 0.4,  # Large-scale problems need more randomness
-        },
-        # sequence removal
-        "sequence_removal": {
-            "min_seq_len": max(3, int(n_customers * 0.1)),
-            "max_seq_len": max(5, int(n_customers * 0.2)),
-        },
-    }
-
-    return params
+WORST_P = 3          # độ ngẫu nhiên của worst removal, Ropke & Pisinger (2006): p_worst = 3
 
 
 def remove_empty_routes(state):
-    """
-    Remove empty routes after applying the destroy operator.
-    """
+    """Remove empty routes after applying the destroy operator."""
     state.routes = [route for route in state.routes if len(route) != 0]
     return state
 
 
-def create_random_customer_removal_operator(data):
-    params = get_destroy_params(data["dimension"])
+def routed_customers(state):
+    return [c for route in state.routes for c in route]
 
-    def random_removal(state, rng):
-        """
-        Removes a number of randomly selected customers from the passed-in solution.
-        """
+
+def resolve_count(count, n_routed, n_total, rng, max_remove=None):
+    """Số lần ghé thực sự bị xóa."""
+    if count is None:
+        rho = rng.uniform(0.1, 0.5)
+        count = max(1, math.ceil(rho * n_total))
+        if max_remove is not None:
+            count = min(count, int(max_remove))
+    return int(min(count, n_routed))
+
+
+def create_random_customer_removal_operator(data, max_remove=None):
+    n_total = data["dimension"] - 1
+
+    def random_removal(state, rng, count=None):
+        """Xóa `count` lần ghé chọn đều ngẫu nhiên."""
         destroyed = state.copy()
-
-        degree_of_destruction = rng.uniform(
-            params["random_removal"]["min_destruction"],
-            params["random_removal"]["max_destruction"],
-        )
-
-        customers_to_remove = int((data["dimension"] - 1) * degree_of_destruction)
-
-        for customer in rng.choice(
-            range(1, data["dimension"]), customers_to_remove, replace=False
-        ):
-            destroyed.unassigned.append(customer)
-            route = destroyed.find_route(customer)
-            route.remove(customer)
-
+        routed = routed_customers(destroyed)
+        k = resolve_count(count, len(routed), n_total, rng, max_remove)
+        if k == 0:
+            return destroyed
+        chosen = set(int(c) for c in rng.choice(routed, k, replace=False))
+        destroyed.routes = [[c for c in route if c not in chosen] for route in destroyed.routes]
+        destroyed.unassigned.extend(c for c in routed if c in chosen)
         return remove_empty_routes(destroyed)
 
     return random_removal
 
 
-def create_string_removal_operator(data):
-    params = get_destroy_params(data["dimension"])
-    MAX_STRING_SIZE = params["string_removal"]["max_string_size"]
-    MAX_STRING_REMOVALS = params["string_removal"]["max_string_removals"]
+def create_random_route_removal_operator(data=None, max_remove=None):
+    n_total = None if data is None else data["dimension"] - 1
 
-    def string_removal(state, rng):
+    def route_removal(state, rng, count=None):
         """
-        Remove partial routes around a randomly chosen customer.
-        """
-        destroyed = state.copy()
-
-        avg_route_size = int(np.mean([len(route) for route in state.routes]))
-        max_string_size = max(MAX_STRING_SIZE, avg_route_size)
-        max_string_removals = min(len(state.routes), MAX_STRING_REMOVALS)
-
-        destroyed_routes = []
-        center = rng.integers(1, data["dimension"])
-
-        for customer in neighbors(data["edge_weight"], center):
-            if len(destroyed_routes) >= max_string_removals:
-                break
-
-            if customer in destroyed.unassigned:
-                continue
-
-            route = destroyed.find_route(customer)
-            if route in destroyed_routes:
-                continue
-
-            customers = remove_string(route, customer, max_string_size, rng)
-            destroyed.unassigned.extend(customers)
-            destroyed_routes.append(route)
-
-        return remove_empty_routes(destroyed)
-
-    def remove_string(route, cust, max_string_size, rng):
-        """
-        Remove a string that constains the passed-in customer.
-        """
-        # Find consecutive indices to remove that contain the customer
-        size = rng.integers(1, min(len(route), max_string_size) + 1)
-        start = route.index(cust) - rng.integers(size)
-        idcs = [idx % len(route) for idx in range(start, start + size)]
-
-        # Remove indices in descending order
-        removed_customers = []
-        for idx in sorted(idcs, reverse=True):
-            removed_customers.append(route.pop(idx))
-
-        return removed_customers
-
-    return string_removal
-
-
-def create_random_route_removal_operator():
-    def route_removal(state, rng):
-        """
-        Randomly select a route based on the inverse proportion of path length and remove all its customers.
-        Shorter paths have higher probability of being selected.
-
-        Parameters:
-            state: Current solution state
-            rng: Random number generator
+        Chọn route theo xác suất tỷ lệ nghịch số lần ghé (route ngắn dễ được chọn hơn),
+        xóa cả route; lặp tới khi đủ `count`. Route cuối có thể chỉ bị xóa phần đầu.
         """
         destroyed = state.copy()
-
-        if len(destroyed.routes) <= 1:
-            return destroyed
-
-        # Calculate the reciprocal of each route length as weight
-        route_lengths = np.array([len(route) for route in destroyed.routes])
-        weights = 1.0 / route_lengths
-        # Normalize weights to get probabilities
-        probs = weights / weights.sum()
-
-        # Select route based on probabilities
-        route_idx = rng.choice(len(destroyed.routes), p=probs)
-        route = destroyed.routes[route_idx]
-
-        # Remove all customers on this route
-        destroyed.unassigned.extend(route)
-        destroyed.routes.pop(route_idx)
-
-        return remove_empty_routes(destroyed)
+        routed = routed_customers(destroyed)
+        k = resolve_count(count, len(routed), n_total or len(routed), rng, max_remove)
+        removed = 0
+        while removed < k and destroyed.routes:
+            lengths = np.array([len(r) for r in destroyed.routes], dtype=float)
+            probs = (1.0 / lengths) / (1.0 / lengths).sum()
+            idx = int(rng.choice(len(destroyed.routes), p=probs))
+            route = destroyed.routes[idx]
+            take = min(len(route), k - removed)
+            destroyed.unassigned.extend(route[:take])
+            del route[:take]
+            removed += take
+            destroyed.routes = [r for r in destroyed.routes if r]
+        return destroyed
 
     return route_removal
 
 
-def create_related_removal_operator(data):
-    params = get_destroy_params(data["dimension"])
+def create_string_removal_operator(data, max_remove=None):
+    n_total = data["dimension"] - 1
+    D = data["edge_weight"]
 
-    def calculate_relatedness(i, j, routes, distances):
-        """Calculate relatedness between customers"""
-        # Normalize distance
-        max_dist = np.max(distances)
-        normalized_dist = distances[i][j] / max_dist
-
-        # Check if in the same route
-        same_route = 0
-        for route in routes:
-            if i in route and j in route:
-                same_route = 1
-                break
-
-        return 1 / (
-            normalized_dist + same_route + 0.1
-        )  # Add 0.1 to avoid division by zero
-
-    def related_removal(state, rng):
+    def string_removal(state, rng, count=None):
         """
-        Removal based on relatedness
+        Xóa các đoạn liên tiếp (không vòng qua hai đầu route) quanh các khách gần một tâm
+        ngẫu nhiên, mỗi route một đoạn mỗi lượt, đến khi đủ `count`.
+        Độ dài đoạn tối đa = số lần ghé trung bình mỗi route (giống SISR).
         """
         destroyed = state.copy()
-        # Randomly select removal count
-        num_removals = rng.integers(
-            params["worst_removal"]["min_removals"],
-            params["worst_removal"]["max_removals"] + 1,
-        )
-        # Randomly select the first customer
-        initial_customer = rng.integers(1, data["dimension"])
-        destroyed.unassigned.append(initial_customer)
-        route = destroyed.find_route(initial_customer)
-        route.remove(initial_customer)
+        routed = routed_customers(destroyed)
+        k = resolve_count(count, len(routed), n_total, rng, max_remove)
+        if k == 0:
+            return destroyed
+        max_len = max(1, int(round(len(routed) / max(1, len(destroyed.routes)))))
+        center = int(rng.choice(routed))
+        order = [center] + [int(c) for c in neighbors(D, center) if c != center]
+        removed = 0
+        while removed < k:
+            where = {c: r for r, route in enumerate(destroyed.routes) for c in route}
+            touched = set()
+            progress = False
+            for c in order:
+                if removed >= k:
+                    break
+                r = where.get(c)
+                if r is None or r in touched:
+                    continue
+                route = destroyed.routes[r]
+                size = int(rng.integers(1, min(len(route), max_len, k - removed) + 1))
+                pos = route.index(c)
+                lo, hi = max(0, pos - size + 1), min(pos, len(route) - size)
+                start = int(rng.integers(lo, hi + 1))
+                destroyed.unassigned.extend(route[start:start + size])
+                del route[start:start + size]
+                removed += size
+                touched.add(r)
+                progress = True
+            if not progress:
+                break
+        return remove_empty_routes(destroyed)
 
-        # Calculate and remove related customers
-        remaining_customers = set(range(1, data["dimension"])) - set(
-            destroyed.unassigned
-        )
+    return string_removal
 
-        while len(destroyed.unassigned) < num_removals and remaining_customers:
-            # Calculate relatedness of all customers with removed customers
-            relatedness = {}
-            reference = rng.choice(destroyed.unassigned)
 
-            for customer in remaining_customers:
-                relatedness[customer] = calculate_relatedness(
-                    reference, customer, destroyed.routes, data["edge_weight"]
-                )
+def create_related_removal_operator(data, max_remove=None):
+    n_total = data["dimension"] - 1
+    D = np.asarray(data["edge_weight"], dtype=np.float64)
+    D_norm = D / np.max(D)
 
-            # Select customer with highest relatedness
-            most_related = max(relatedness.items(), key=lambda x: x[1])[0]
-            destroyed.unassigned.append(most_related)
-            route = destroyed.find_route(most_related)
-            route.remove(most_related)
-            remaining_customers.remove(most_related)
+    def related_removal(state, rng, count=None):
+        """
+        Relatedness: 1 / (d_ij / d_max + cùng_route + 0.1) (giữ công thức bản cũ).
+        Chọn khách gốc ngẫu nhiên; mỗi bước chọn một khách đã xóa làm tham chiếu và xóa
+        khách liên quan nhất, đến khi đủ `count`.
+        """
+        destroyed = state.copy()
+        routed = routed_customers(destroyed)
+        k = resolve_count(count, len(routed), n_total, rng, max_remove)
+        if k == 0:
+            return destroyed
+        route_of = np.full(data["dimension"], -1, dtype=np.int64)
+        for r, route in enumerate(destroyed.routes):
+            route_of[route] = r
+        remaining = np.zeros(data["dimension"], dtype=bool)
+        remaining[routed] = True
 
+        first = int(rng.choice(routed))
+        removed = [first]
+        remaining[first] = False
+        while len(removed) < k and remaining.any():
+            reference = removed[int(rng.integers(len(removed)))]
+            cand = np.flatnonzero(remaining)
+            same = (route_of[cand] == route_of[reference]) & (route_of[reference] >= 0)
+            rel = 1.0 / (D_norm[reference, cand] + same + 0.1)
+            nxt = int(cand[np.argmax(rel)])
+            removed.append(nxt)
+            remaining[nxt] = False
+
+        gone = set(removed)
+        destroyed.routes = [[c for c in route if c not in gone] for route in destroyed.routes]
+        destroyed.unassigned.extend(removed)
         return remove_empty_routes(destroyed)
 
     return related_removal
 
 
-def create_worst_removal_operator(data):
-    params = get_destroy_params(data["dimension"])
+def create_worst_removal_operator(data, max_remove=None):
+    n_total = data["dimension"] - 1
+    D = np.asarray(data["edge_weight"], dtype=np.float64)
 
-    def calculate_cost_change(route, customer, distances):
-        """Calculate cost change after removing a customer"""
-        if len(route) <= 1:
-            return 0
+    def savings(route):
+        """Km tiết kiệm khi bỏ từng lần ghé, TÍNH CẢ depot ở hai đầu route."""
+        a = np.array([0] + list(route) + [0], dtype=np.int64)
+        return D[a[:-2], a[1:-1]] + D[a[1:-1], a[2:]] - D[a[:-2], a[2:]]
 
-        idx = route.index(customer)
-        prev_idx = (idx - 1) % len(route)
-        next_idx = (idx + 1) % len(route)
-
-        # Current cost
-        current_cost = (
-            distances[route[prev_idx]][customer] + distances[customer][route[next_idx]]
-        )
-
-        # Cost after removal
-        new_cost = distances[route[prev_idx]][route[next_idx]]
-
-        return new_cost - current_cost
-
-    def worst_removal(state, rng):
+    def worst_removal(state, rng, count=None):
         """
-        Removal based on importance (cost)
-
-        Parameters:
-            state: Current solution state
-            rng: Random number generator
-            num_removals: Number of customers to remove
-            randomization_factor: Randomization factor for introducing randomness in worst choices
+        Lặp `count` lần: xếp các lần ghé theo km tiết kiệm giảm dần, chọn vị trí
+        floor(y^p · L) với y ~ U(0,1), p = 3 (Ropke & Pisinger 2006), rồi xóa.
+        (Bản cũ tính chi phí theo vòng tròn trong route, bỏ qua depot ở hai đầu.)
         """
         destroyed = state.copy()
-        # Randomly select removal count
-        num_removals = rng.integers(
-            params["worst_removal"]["min_removals"],
-            params["worst_removal"]["max_removals"] + 1,
-        )
-        randomization_factor = params["worst_removal"]["randomization_factor"]
-        for _ in range(num_removals):
-            if not any(route for route in destroyed.routes if len(route) > 0):
+        routed = routed_customers(destroyed)
+        k = resolve_count(count, len(routed), n_total, rng, max_remove)
+        sav = [savings(r) for r in destroyed.routes]
+        for _ in range(k):
+            flat = np.concatenate(sav) if sav else np.zeros(0)
+            if len(flat) == 0:
                 break
-
-            # Calculate removal cost for all customers
-            cost_changes = {}
-            for route in destroyed.routes:
-                for customer in route:
-                    if customer == 0:  # Skip depot
-                        continue
-                    cost_change = calculate_cost_change(
-                        route, customer, data["edge_weight"]
-                    )
-                    cost_changes[customer] = cost_change
-
-            if not cost_changes:
-                break
-
-            # Sort customers by cost
-            sorted_customers = sorted(
-                cost_changes.items(), key=lambda x: x[1], reverse=True
-            )  # Cost in descending order
-
-            # Select customer using randomization factor
-            pos = min(
-                int(rng.random() ** randomization_factor * len(sorted_customers)),
-                len(sorted_customers) - 1,
-            )
-            customer_to_remove = sorted_customers[pos][0]
-
-            # Remove selected customer
-            destroyed.unassigned.append(customer_to_remove)
-            route = destroyed.find_route(customer_to_remove)
-            route.remove(customer_to_remove)
-
+            order = np.argsort(-flat, kind="stable")
+            pick = order[min(int(rng.random() ** WORST_P * len(flat)), len(flat) - 1)]
+            for r, sv in enumerate(sav):
+                if pick < len(sv):
+                    break
+                pick -= len(sv)
+            route = destroyed.routes[r]
+            destroyed.unassigned.append(route.pop(int(pick)))
+            sav[r] = savings(route) if route else np.zeros(0)
         return remove_empty_routes(destroyed)
 
     return worst_removal
 
 
-def create_sequence_removal_operator(data):
-    params = get_destroy_params(data["dimension"])
+def create_sequence_removal_operator(data, max_remove=None):
+    n_total = data["dimension"] - 1
 
-    def sequence_removal(state, rng):
-        """
-        Randomly select a continuous sequence from concatenated routes for removal
-
-        Parameters:
-            state: Current solution state
-            rng: Random number generator
-        """
+    def sequence_removal(state, rng, count=None):
+        """Nối các route thành một chuỗi, xóa đúng `count` lần ghé liên tiếp (không vòng)."""
         destroyed = state.copy()
-
-        # Concatenate all routes into one large sequence (excluding depot)
-        concatenated = []
-        for route in destroyed.routes:
-            concatenated.extend([c for c in route if c != 0])
-
-        if not concatenated:
+        routed = routed_customers(destroyed)
+        k = resolve_count(count, len(routed), n_total, rng, max_remove)
+        if k == 0:
             return destroyed
-
-        # Determine length of removal sequence
-        seq_length = rng.integers(
-            params["sequence_removal"]["min_seq_len"],
-            params["sequence_removal"]["max_seq_len"],
-        )
-
-        # Randomly select starting position
-        start_pos = rng.integers(0, len(concatenated))
-
-        # Get customer sequence to remove
-        customers_to_remove = set()
-        for i in range(seq_length):
-            idx = (start_pos + i) % len(concatenated)
-            customers_to_remove.add(concatenated[idx])
-
-        # Remove selected customers from routes
-        for customer in customers_to_remove:
-            route = destroyed.find_route(customer)
-            route.remove(customer)
-            destroyed.unassigned.append(customer)
-
+        start = int(rng.integers(0, len(routed) - k + 1))
+        gone = set(routed[start:start + k])
+        destroyed.routes = [[c for c in route if c not in gone] for route in destroyed.routes]
+        destroyed.unassigned.extend(routed[start:start + k])
         return remove_empty_routes(destroyed)
 
     return sequence_removal

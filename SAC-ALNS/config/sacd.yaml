@@ -1,16 +1,45 @@
-num_steps: 300000
-batch_size: 64
-lr: 0.0003
-memory_size: 300000
-gamma: 0.99
-multi_step: 1
-target_entropy_ratio: 0.98
-start_steps: 20000
-update_interval: 4
-target_update_interval: 8000
-use_per: False
-dueling_net: False
-num_eval_steps: 10000
-max_episode_steps: 27000
-log_interval: 10
-eval_interval: 10000
+# Cấu hình DSAC cho ALNS.
+# data / actions / objective / search được đọc từ routing contract dùng chung
+# (config/alns_contract.yaml) để ALNS, GAT và DSAC dùng CÙNG instance split,
+# action registry và objective.
+# Mọi số dưới đây là điểm xuất phát chưa tune.
+
+contract: config/alns_contract.yaml
+
+env:
+  horizon: 100                # M vòng ALNS hoàn chỉnh / episode
+  horizon_is_terminal: true   # true: hết M bước là terminal (không bootstrap); false: truncation
+  sa:
+    start_ratio: 0.05         # T0 = start_ratio * F(S0)
+    cooling: 0.97
+  reward:
+    beta_best: 1.0            # thưởng khi có best mới (đơn vị F)
+    lambda_fail: 1.0          # phạt khi repair thất bại (đơn vị F)
+    scale: 0.01               # nhân toàn bộ reward (không clip)
+  history_window: 10
+  n_ref: 500                  # chuẩn hóa kích thước instance trong phi (ngày thật tới ~500 lần ghé)
+  stage1_cache: data/stage1_cache.pkl   # nghiệm giai đoạn 1 tính sẵn (alns.vrp.twostage); null = tính khi reset
+  eps: 1.0e-6
+
+gat:                          # chỉ dùng khi --mode frozen_gat
+  checkpoint: GAT/checkpoints/gat_v1
+  device: cpu
+
+sac:
+  num_steps: 100000           # tổng số vòng ALNS (không phải frame Atari)
+  batch_size: 128
+  lr: 0.0003
+  memory_size: 100000
+  gamma: 0.99
+  multi_step: 1
+  target_entropy_ratio: 0.98
+  start_steps: 2000           # số bước chọn action ngẫu nhiên (trong mask) trước khi học
+  update_interval: 1
+  target_update_interval: 1   # chỉ dùng khi tau = 0 (hard copy)
+  tau: 0.005                  # soft update
+  use_per: false
+  dueling_net: false
+  hidden_dim: 256
+  num_eval_episodes: null     # null = toàn bộ instance validation
+  log_interval: 10
+  eval_interval: 5000

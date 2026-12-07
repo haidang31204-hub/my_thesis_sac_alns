@@ -1,0 +1,48 @@
+# Cấu hình cho package GAT (Giai đoạn A: thu dữ liệu + pretrain GAT).
+# data / actions / objective nằm trong routing contract dùng chung:
+contract: config/alns_contract.yaml
+# Mọi số dưới đây là điểm xuất phát chưa tune.
+
+# ---------- Thu dữ liệu (behavior policy = action ngẫu nhiên + SA) ----------
+collect:
+  output: GAT/data/gat_records.pkl
+  steps_per_instance: 200     # số vòng ALNS trên trajectory của mỗi instance
+  record_every: 5             # cứ 5 vòng lấy 1 incumbent làm state
+  probes_per_state: 6         # số action thử (trên bản sao) cho mỗi state
+  sa_start_ratio: 0.05        # T0 = ratio * F(S0)
+  sa_cooling: 0.98
+  seed: 0
+  stage1_cache: data/stage1_cache.pkl   # nghiệm giai đoạn 1 tính sẵn; không có thì tính khi thu
+
+# ---------- Graph schema ----------
+graph:
+  schema_id: routing_graph_v1_proposed
+  L_ref: 30.0                 # thang khoảng cách, km (dữ liệu thật HCM; dữ liệu sinh [0,1] dùng 1.0)
+  H_ref: 1440.0               # thang thời gian, phút (null = độ dài cửa sổ depot)
+
+normalizer:
+  standardize: true           # chuẩn hóa (x - mean)/std các kênh liên tục, fit trên train
+
+# ---------- Encoder ----------
+encoder:
+  node_dim: 15
+  edge_dim: 6
+  hidden_dim: 64
+  num_layers: 2
+  heads: 4
+  attention_dropout: 0.1
+  embedding_dim: 128
+
+heads:
+  action_dim: 32
+
+# ---------- Pretrain ----------
+pretrain:
+  checkpoint_dir: GAT/checkpoints/gat_v1
+  epochs: 30
+  batch_size: 32
+  lr: 0.001
+  weight_decay: 0.0
+  lambda_delta: 1.0
+  device: cpu
+  seed: 0

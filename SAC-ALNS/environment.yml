@@ -1,0 +1,22 @@
+# Môi trường Miniconda cho GAT-DSAC-ALNS (GAT + DSAC + ALNS)
+#
+#   conda env create -f environment.yml
+#   conda activate gat-dsac-alns
+#
+# Cập nhật sau khi sửa file này:
+#   conda env update -f environment.yml --prune
+#
+# PyTorch cài qua pip (bản CPU mặc định trên Windows). Muốn dùng GPU NVIDIA,
+# sau khi tạo môi trường chạy lệnh cài torch CUDA lấy từ https://pytorch.org/get-started/locally/
+name: gat-dsac-alns
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - numpy
+  - pyyaml
+  - matplotlib        # alns/Result.py import matplotlib
+  - tensorboard       # log của DSAC
+  - pip:
+      - torch>=2.0

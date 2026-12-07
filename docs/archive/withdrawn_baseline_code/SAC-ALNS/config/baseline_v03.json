@@ -1,0 +1,23 @@
+{
+  "policy": {
+    "vehicle_cost": 100.0,
+    "distance_cost": 1.0,
+    "overtime_cost": 0.1,
+    "soft_minutes": 480,
+    "hard_minutes": 720,
+    "hard_cap_enabled": true,
+    "overtime_enabled": true
+  },
+  "search": {
+    "degrees": [1, 2, 4],
+    "repair_attempts": 3,
+    "initial_attempts": 20,
+    "temperature": 20.0,
+    "cooling": 0.99,
+    "minimum_temperature": 0.001,
+    "decay": 0.8,
+    "scores": [8.0, 4.0, 2.0, 0.5, 0.1],
+    "best_bonus": 1.0,
+    "failure_penalty": 1.0
+  }
+}

@@ -1,0 +1,484 @@
+{
+ "name": "HCM_18.09.2026",
+ "date": "18.09.2026",
+ "thu": "Thứ 6",
+ "library": "../Library/diem_giao_HCM.csv",
+ "customer_library": "../Library/khach_hang_HCM.csv",
+ "time_window_config": "../Library/time_window_config.json",
+ "depot": {
+  "id": 0,
+  "point_id": 0,
+  "lat": 10.930086745120674,
+  "lng": 106.72886032794369,
+  "ten": "Nhà máy",
+  "tw_start_min": 0,
+  "tw_end_min": 2880
+ },
+ "vehicle_capacity_m3": 16.0,
+ "num_vehicles": "unlimited",
+ "allocation_file": "phan_bo_hang_18.09.2026.csv",
+ "customers": [
+  {
+   "id": 1,
+   "customer_key": "7121034",
+   "customer_id": "7121034",
+   "point_id": 211,
+   "demand": 15.524,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 46.0,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 1
+  },
+  {
+   "id": 2,
+   "customer_key": "7121034",
+   "customer_id": "7121034",
+   "point_id": 211,
+   "demand": 7.317,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 29.6,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 1
+  },
+  {
+   "id": 3,
+   "customer_key": "7155900",
+   "customer_id": "7155900",
+   "point_id": 910,
+   "demand": 14.316,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 43.6,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 2
+  },
+  {
+   "id": 4,
+   "customer_key": "7155900",
+   "customer_id": "7155900",
+   "point_id": 910,
+   "demand": 5.951,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 26.9,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 2
+  },
+  {
+   "id": 5,
+   "customer_key": "7156440",
+   "customer_id": "7156440",
+   "point_id": 477,
+   "demand": 12.0,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 39.0,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 3
+  },
+  {
+   "id": 6,
+   "customer_key": "7156440",
+   "customer_id": "7156440",
+   "point_id": 477,
+   "demand": 4.651,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 24.3,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 3
+  },
+  {
+   "id": 7,
+   "customer_key": "7105845-P513",
+   "customer_id": "7105845",
+   "point_id": 513,
+   "demand": 13.122,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 41.2,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 4
+  },
+  {
+   "id": 8,
+   "customer_key": "7156877",
+   "customer_id": "7156877",
+   "point_id": 53,
+   "demand": 12.361,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 39.7,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 5
+  },
+  {
+   "id": 9,
+   "customer_key": "7138379",
+   "customer_id": "7138379",
+   "point_id": 792,
+   "demand": 11.383,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 37.8,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 6
+  },
+  {
+   "id": 10,
+   "customer_key": "7078276-P513",
+   "customer_id": "7078276",
+   "point_id": 513,
+   "demand": 11.369,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 37.7,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 7
+  },
+  {
+   "id": 11,
+   "customer_key": "7120743",
+   "customer_id": "7120743",
+   "point_id": 502,
+   "demand": 9.213,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 33.4,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 8
+  },
+  {
+   "id": 12,
+   "customer_key": "7163246",
+   "customer_id": "7163246",
+   "point_id": 95,
+   "demand": 8.958,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 32.9,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 9
+  },
+  {
+   "id": 13,
+   "customer_key": "7078002-P513",
+   "customer_id": "7078002",
+   "point_id": 513,
+   "demand": 8.801,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 32.6,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 10
+  },
+  {
+   "id": 14,
+   "customer_key": "7118307",
+   "customer_id": "7118307",
+   "point_id": 845,
+   "demand": 7.621,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 30.2,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 11
+  },
+  {
+   "id": 15,
+   "customer_key": "7155183",
+   "customer_id": "7155183",
+   "point_id": 14,
+   "demand": 7.162,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 29.3,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 12
+  },
+  {
+   "id": 16,
+   "customer_key": "7107031",
+   "customer_id": "7107031",
+   "point_id": 523,
+   "demand": 7.157,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 29.3,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 13
+  },
+  {
+   "id": 17,
+   "customer_key": "6840022",
+   "customer_id": "6840022",
+   "point_id": 443,
+   "demand": 6.123,
+   "tw": [
+    1260,
+    1800
+   ],
+   "service_min": 27.2,
+   "loai_khach": "Bán lẻ",
+   "node_goc": 14
+  },
+  {
+   "id": 18,
+   "customer_key": "7146023",
+   "customer_id": "7146023",
+   "point_id": 7,
+   "demand": 5.904,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 26.8,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 15
+  },
+  {
+   "id": 19,
+   "customer_key": "7157359",
+   "customer_id": "7157359",
+   "point_id": 109,
+   "demand": 5.818,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 26.6,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 16
+  },
+  {
+   "id": 20,
+   "customer_key": "7107039",
+   "customer_id": "7107039",
+   "point_id": 17,
+   "demand": 5.754,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 26.5,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 17
+  },
+  {
+   "id": 21,
+   "customer_key": "7126235",
+   "customer_id": "7126235",
+   "point_id": 902,
+   "demand": 5.592,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 26.2,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 18
+  },
+  {
+   "id": 22,
+   "customer_key": "7149612",
+   "customer_id": "7149612",
+   "point_id": 645,
+   "demand": 4.96,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 24.9,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 19
+  },
+  {
+   "id": 23,
+   "customer_key": "7164855",
+   "customer_id": "7164855",
+   "point_id": 794,
+   "demand": 4.02,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 23.0,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 20
+  },
+  {
+   "id": 24,
+   "customer_key": "7162822",
+   "customer_id": "7162822",
+   "point_id": 278,
+   "demand": 3.373,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 21.7,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 21
+  },
+  {
+   "id": 25,
+   "customer_key": "7107040",
+   "customer_id": "7107040",
+   "point_id": 523,
+   "demand": 3.335,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 21.7,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 22
+  },
+  {
+   "id": 26,
+   "customer_key": "7076105",
+   "customer_id": "7076105",
+   "point_id": 517,
+   "demand": 1.733,
+   "tw": [
+    1260,
+    1800
+   ],
+   "service_min": 18.5,
+   "loai_khach": "Bán lẻ",
+   "node_goc": 23
+  },
+  {
+   "id": 27,
+   "customer_key": "6840334",
+   "customer_id": "6840334",
+   "point_id": 599,
+   "demand": 1.45,
+   "tw": [
+    1260,
+    1800
+   ],
+   "service_min": 17.9,
+   "loai_khach": "Bán lẻ",
+   "node_goc": 24
+  },
+  {
+   "id": 28,
+   "customer_key": "7151496",
+   "customer_id": "7151496",
+   "point_id": 53,
+   "demand": 1.374,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 17.7,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 25
+  },
+  {
+   "id": 29,
+   "customer_key": "6840616",
+   "customer_id": "6840616",
+   "point_id": 76,
+   "demand": 0.993,
+   "tw": [
+    1260,
+    1800
+   ],
+   "service_min": 17.0,
+   "loai_khach": "Bán lẻ",
+   "node_goc": 26
+  },
+  {
+   "id": 30,
+   "customer_key": "7143092",
+   "customer_id": "7143092",
+   "point_id": 707,
+   "demand": 0.835,
+   "tw": [
+    1260,
+    1800
+   ],
+   "service_min": 16.7,
+   "loai_khach": "Bán lẻ",
+   "node_goc": 27
+  },
+  {
+   "id": 31,
+   "customer_key": "7142320",
+   "customer_id": "7142320",
+   "point_id": 628,
+   "demand": 0.806,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 16.6,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 28
+  },
+  {
+   "id": 32,
+   "customer_key": "7132054",
+   "customer_id": "7132054",
+   "point_id": 704,
+   "demand": 0.46,
+   "tw": [
+    1260,
+    1800
+   ],
+   "service_min": 15.9,
+   "loai_khach": "Bán lẻ",
+   "node_goc": 29
+  },
+  {
+   "id": 33,
+   "customer_key": "7071210",
+   "customer_id": "7071210",
+   "point_id": 513,
+   "demand": 0.073,
+   "tw": [
+    480,
+    1020
+   ],
+   "service_min": 15.1,
+   "loai_khach": "NPP/Công ty",
+   "node_goc": 30
+  }
+ ]
+}

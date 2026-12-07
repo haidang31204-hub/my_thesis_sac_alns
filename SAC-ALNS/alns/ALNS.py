@@ -1,9 +1,7 @@
 import logging
 import time
 from typing import Dict, List, Optional, Protocol, Tuple
-
 import numpy.random as rnd
-
 from alns.Outcome import Outcome
 from alns.Result import Result
 from alns.State import State
@@ -36,48 +34,14 @@ logger = logging.getLogger(__name__)
 
 
 class ALNS:
-    """
-    Implements the adaptive large neighbourhood search (ALNS) algorithm.
-    The implementation optimises for a minimisation problem, as explained
-    in the text by Pisinger and Røpke (2010).
-
-    .. note::
-
-        Like the operators passed into the ALNS instance, any registered
-        callback functions (registered via :meth:`~alns.ALNS.ALNS.on_best`,
-        :meth:`~alns.ALNS.ALNS.on_better`, :meth:`~alns.ALNS.ALNS.on_accept`,
-        or :meth:`~alns.ALNS.ALNS.on_reject`) should take a candidate
-        :class:`~alns.State.State` and :class:`~numpy.random.Generator` as
-        arguments. Unlike the operators, no solution should be returned: if
-        desired, the given candidate solution should be modified in-place
-        instead. Note that this solution is **not** evaluated again (so a
-        rejected candidate solution will stay rejected!).
-
-    Parameters
-    ----------
-    rng
-        Optional random number generator (RNG). When passed, this generator
-        is used for operator selection and general computations requiring
-        random numbers. It is also passed to the destroy and repair operators,
-        as a second argument.
-
-    References
-    ----------
-    .. [1] Pisinger, D., and Røpke, S. (2010). Large Neighborhood Search. In
-           M. Gendreau (Ed.), *Handbook of Metaheuristics* (2 ed., pp. 399
-           - 420). Springer.
-    """
 
     def __init__(self, rng: rnd.Generator = rnd.default_rng()):
         self._rng = rng
-
         self._d_ops: Dict[str, _OperatorType] = {}
         self._r_ops: Dict[str, _OperatorType] = {}
-
-        # Registers callback for each possible evaluation outcome.
         self._on_outcome: Dict[Outcome, _CallbackType] = {}
 
-    @property
+    @property #giúp 
     def destroy_operators(self) -> List[Tuple[str, _OperatorType]]:
         """
         Returns the destroy operators set for the ALNS algorithm.

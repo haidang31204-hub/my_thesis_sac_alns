@@ -1,3 +1,16 @@
+"""
+Replay buffer cho state vector float32 (không còn frame Atari uint8).
+
+Mỗi vòng ALNS hoàn chỉnh = đúng 1 entry (kể cả bị từ chối / repair hỏng).
+Cột lưu:
+    state, next_state  [obs_dim]       float32
+    action, reward
+    terminated         1 = không bootstrap
+    discount           gamma^k thực dùng (k = số bước gộp, phục vụ n-step)
+    mask, next_mask    [num_actions]   bool
+Một buffer chỉ chứa state của MỘT kiểu (standalone hoặc một checkpoint GAT):
+xem thuộc tính `state_tag`.
+"""
 from collections import deque
 import numpy as np
 import torch
@@ -6,32 +19,30 @@ import torch
 class MultiStepBuff:
 
     def __init__(self, maxlen=3):
-        super(MultiStepBuff, self).__init__()
         self.maxlen = int(maxlen)
         self.reset()
 
-    def append(self, state, action, reward):
+    def append(self, state, action, reward, mask):
         self.states.append(state)
         self.actions.append(action)
         self.rewards.append(reward)
+        self.masks.append(mask)
 
     def get(self, gamma=0.99):
         assert len(self.rewards) > 0
+        k = len(self.rewards)
         state = self.states.popleft()
         action = self.actions.popleft()
-        reward = self._nstep_return(gamma)
-        return state, action, reward
-
-    def _nstep_return(self, gamma):
-        r = np.sum([r * (gamma ** i) for i, r in enumerate(self.rewards)])
+        mask = self.masks.popleft()
+        reward = np.sum([r * (gamma ** i) for i, r in enumerate(self.rewards)])
         self.rewards.popleft()
-        return r
+        return state, action, reward, mask, gamma ** k
 
     def reset(self):
-        # Buffer to store n-step transitions.
         self.states = deque(maxlen=self.maxlen)
         self.actions = deque(maxlen=self.maxlen)
         self.rewards = deque(maxlen=self.maxlen)
+        self.masks = deque(maxlen=self.maxlen)
 
     def is_empty(self):
         return len(self.rewards) == 0
@@ -43,100 +54,88 @@ class MultiStepBuff:
         return len(self.rewards)
 
 
-class LazyMemory(dict):
+class ReplayMemory(dict):
 
-    def __init__(self, capacity, state_shape, device):
-        super(LazyMemory, self).__init__()
+    def __init__(self, capacity, state_dim, num_actions, device, state_tag=None):
+        super().__init__()
         self.capacity = int(capacity)
-        self.state_shape = state_shape
+        self.state_dim = int(state_dim)
+        self.num_actions = int(num_actions)
         self.device = device
+        self.state_tag = state_tag          # vd "standalone" hoặc "frozen_gat:<artifact_id>"
         self.reset()
 
     def reset(self):
-        self['state'] = []
-        self['next_state'] = []
-
-        self['action'] = np.empty((self.capacity, 1), dtype=np.int64)
-        self['reward'] = np.empty((self.capacity, 1), dtype=np.float32)
-        self['done'] = np.empty((self.capacity, 1), dtype=np.float32)
-
+        cap = self.capacity
+        self['state'] = np.zeros((cap, self.state_dim), dtype=np.float32)
+        self['next_state'] = np.zeros((cap, self.state_dim), dtype=np.float32)
+        self['action'] = np.zeros((cap, 1), dtype=np.int64)
+        self['reward'] = np.zeros((cap, 1), dtype=np.float32)
+        self['terminated'] = np.zeros((cap, 1), dtype=np.float32)
+        self['discount'] = np.zeros((cap, 1), dtype=np.float32)
+        self['mask'] = np.zeros((cap, self.num_actions), dtype=bool)
+        self['next_mask'] = np.zeros((cap, self.num_actions), dtype=bool)
         self._n = 0
         self._p = 0
 
-    def append(self, state, action, reward, next_state, done,
-               episode_done=None):
-        self._append(state, action, reward, next_state, done)
-
-    def _append(self, state, action, reward, next_state, done):
-        self['state'].append(state)
-        self['next_state'].append(next_state)
-        self['action'][self._p] = action
-        self['reward'][self._p] = reward
-        self['done'][self._p] = done
-
+    def _append(self, state, action, reward, next_state, terminated, discount,
+                mask, next_mask):
+        p = self._p
+        self['state'][p] = state
+        self['next_state'][p] = next_state
+        self['action'][p] = action
+        self['reward'][p] = reward
+        self['terminated'][p] = float(terminated)
+        self['discount'][p] = discount
+        self['mask'][p] = mask
+        self['next_mask'][p] = next_mask
         self._n = min(self._n + 1, self.capacity)
         self._p = (self._p + 1) % self.capacity
 
-        self.truncate()
-
-    def truncate(self):
-        while len(self['state']) > self.capacity:
-            del self['state'][0]
-            del self['next_state'][0]
-
     def sample(self, batch_size):
         indices = np.random.randint(low=0, high=len(self), size=batch_size)
-        return self._sample(indices, batch_size)
+        return self._sample(indices)
 
-    def _sample(self, indices, batch_size):
-        bias = -self._p if self._n == self.capacity else 0
-
-        states = np.empty(
-            (batch_size, *self.state_shape), dtype=np.uint8)
-        next_states = np.empty(
-            (batch_size, *self.state_shape), dtype=np.uint8)
-
-        for i, index in enumerate(indices):
-            _index = np.mod(index+bias, self.capacity)
-            states[i, ...] = self['state'][_index]
-            next_states[i, ...] = self['next_state'][_index]
-
-        states = torch.ByteTensor(states).to(self.device).float() / 255.
-        next_states = torch.ByteTensor(
-            next_states).to(self.device).float() / 255.
-        actions = torch.LongTensor(self['action'][indices]).to(self.device)
-        rewards = torch.FloatTensor(self['reward'][indices]).to(self.device)
-        dones = torch.FloatTensor(self['done'][indices]).to(self.device)
-
-        return states, actions, rewards, next_states, dones
+    def _sample(self, indices):
+        dev = self.device
+        states = torch.from_numpy(self['state'][indices]).to(dev)
+        actions = torch.from_numpy(self['action'][indices]).to(dev)
+        rewards = torch.from_numpy(self['reward'][indices]).to(dev)
+        next_states = torch.from_numpy(self['next_state'][indices]).to(dev)
+        terminated = torch.from_numpy(self['terminated'][indices]).to(dev)
+        discounts = torch.from_numpy(self['discount'][indices]).to(dev)
+        masks = torch.from_numpy(self['mask'][indices]).to(dev)
+        next_masks = torch.from_numpy(self['next_mask'][indices]).to(dev)
+        return (states, actions, rewards, next_states, terminated, discounts,
+                masks, next_masks)
 
     def __len__(self):
         return self._n
 
 
-class LazyMultiStepMemory(LazyMemory):
+class MultiStepMemory(ReplayMemory):
 
-    def __init__(self, capacity, state_shape, device, gamma=0.99,
-                 multi_step=3):
-        super(LazyMultiStepMemory, self).__init__(
-            capacity, state_shape, device)
-
+    def __init__(self, capacity, state_dim, num_actions, device, gamma=0.99,
+                 multi_step=1, state_tag=None):
+        super().__init__(capacity, state_dim, num_actions, device, state_tag)
         self.gamma = gamma
         self.multi_step = int(multi_step)
-        if self.multi_step != 1:
-            self.buff = MultiStepBuff(maxlen=self.multi_step)
+        self.buff = MultiStepBuff(maxlen=self.multi_step)
 
-    def append(self, state, action, reward, next_state, done):
-        if self.multi_step != 1:
-            self.buff.append(state, action, reward)
+    def append(self, state, action, reward, next_state, terminated, mask,
+               next_mask, episode_end, **kwargs):
+        """episode_end = terminated hoặc truncated (để xả n-step buffer)."""
+        if self.multi_step == 1:
+            self._append(state, action, reward, next_state, terminated,
+                         self.gamma, mask, next_mask, **kwargs)
+            return
 
-            if self.buff.is_full():
-                state, action, reward = self.buff.get(self.gamma)
-                self._append(state, action, reward, next_state, done)
-
-            if done:
-                while not self.buff.is_empty():
-                    state, action, reward = self.buff.get(self.gamma)
-                    self._append(state, action, reward, next_state, done)
-        else:
-            self._append(state, action, reward, next_state, done)
+        self.buff.append(state, action, reward, mask)
+        if self.buff.is_full():
+            s, a, r, m, disc = self.buff.get(self.gamma)
+            self._append(s, a, r, next_state, terminated, disc, m, next_mask, **kwargs)
+        if episode_end:
+            while not self.buff.is_empty():
+                s, a, r, m, disc = self.buff.get(self.gamma)
+                self._append(s, a, r, next_state, terminated, disc, m, next_mask, **kwargs)
+            self.buff.reset()

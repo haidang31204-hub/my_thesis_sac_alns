@@ -1,0 +1,611 @@
+{
+ "7113291": {
+  "x": 106.5310431,
+  "y": 9.5811165,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! Tra Vinh, Vĩnh Long, Việt Nam"
+ },
+ "6840628": {
+  "x": 108.2199075,
+  "y": 16.0255414,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Da Nang, Đà Nẵng, Việt Nam"
+ },
+ "7152609": {
+  "x": 106.6009633,
+  "y": 10.7889972,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Quy Nhon, Việt Nam"
+ },
+ "7158084": {
+  "x": 109.1665766,
+  "y": 12.2392466,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "CONG DOAN CO SO CONG TY TNHH TKG, Việt Nam"
+ },
+ "7165797": {
+  "x": 106.6688159,
+  "y": 10.7554639,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "CHANH XE KOKODA, Việt Nam"
+ },
+ "6840640": {
+  "x": 109.16055,
+  "y": 12.2605511,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! NHA TRANG, Việt Nam"
+ },
+ "6840625": {
+  "x": 106.7125432,
+  "y": 10.9053465,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Binh Duong, Bình Dương, Việt Nam"
+ },
+ "7164787": {
+  "x": 106.4743997,
+  "y": 11.3221962,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! GO BINH LONG, Việt Nam"
+ },
+ "7112389": {
+  "x": 106.7583061,
+  "y": 10.8721682,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Thuan An, Bình Dương, Việt Nam"
+ },
+ "7115095": {
+  "x": 108.018079,
+  "y": 12.6834094,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! Buon Ma Thuot, Việt Nam"
+ },
+ "7113536": {
+  "x": 108.1937868,
+  "y": 15.8459797,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! Quang N, Việt Nam"
+ },
+ "7151656": {
+  "x": 108.1400636,
+  "y": 15.9904295,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Dien Ban, Quảng Nam, Việt Nam"
+ },
+ "6840671": {
+  "x": 106.7155201,
+  "y": 10.8327291,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Tan Hiep, Việt Nam"
+ },
+ "6840623": {
+  "x": 105.5658631,
+  "y": 10.0593092,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! CAN THO, Cần Thơ, Việt Nam"
+ },
+ "7100773": {
+  "x": 105.3110089,
+  "y": 21.1533652,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi GO My Tho, Việt Nam"
+ },
+ "7115976": {
+  "x": 106.7583061,
+  "y": 10.8721682,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Duc Trong, Việt Nam"
+ },
+ "7130933": {
+  "x": 106.6054238,
+  "y": 10.8179436,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 152 Pham Dang Giang, Hồ Chí Minh, Việt Nam"
+ },
+ "7130928": {
+  "x": 106.7754576,
+  "y": 10.8234775,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 107 109 Doc Lap, Hồ Chí Minh, Việt Nam"
+ },
+ "7125215": {
+  "x": 106.6660725,
+  "y": 11.0002961,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 82 To Vinh Dien, Hồ Chí Minh, Việt Nam"
+ },
+ "7124063": {
+  "x": 106.6481171,
+  "y": 10.8438046,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 282 Nguyen Van Khoi, Hồ Chí Minh, Việt Nam"
+ },
+ "7125791": {
+  "x": 106.6412131,
+  "y": 10.787093,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 958/39 Au Co, Hồ Chí Minh, Việt Nam"
+ },
+ "7125790": {
+  "x": 106.7085741,
+  "y": 10.7904286,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 92 Dat Thanh, Hồ Chí Minh, Việt Nam"
+ },
+ "7130888": {
+  "x": 106.6412131,
+  "y": 10.787093,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 318 Au Co, Hồ Chí Minh, Việt Nam"
+ },
+ "7125522": {
+  "x": 106.6174219,
+  "y": 10.7475945,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 82 duong so 9, Hồ Chí Minh, Việt Nam"
+ },
+ "7125503": {
+  "x": 106.5861368,
+  "y": 10.7986384,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 173 Lien khu 4 5, Hồ Chí Minh, Việt Nam"
+ },
+ "7125752": {
+  "x": 106.6417629,
+  "y": 10.8011046,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 24 Le Binh, Hồ Chí Minh, Việt Nam"
+ },
+ "7125360": {
+  "x": 106.6060565,
+  "y": 10.8759701,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 33/4 ap Moi 1, Hồ Chí Minh, Việt Nam"
+ },
+ "7125775": {
+  "x": 106.6528167,
+  "y": 10.8553319,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Dream Home Luxury, Hồ Chí Minh, Việt Nam"
+ },
+ "7125370": {
+  "x": 106.6901393,
+  "y": 10.7617002,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 331C Tran Hung Dao, Hồ Chí Minh, Việt Nam"
+ },
+ "7125750": {
+  "x": 106.656597,
+  "y": 10.788457,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 94 Tran Van Du, Hồ Chí Minh, Việt Nam"
+ },
+ "7125700": {
+  "x": 106.7085741,
+  "y": 10.7904286,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 270 Man Thien, Hồ Chí Minh, Việt Nam"
+ },
+ "7135772": {
+  "x": 106.8589234,
+  "y": 10.9436847,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 408 Duong so 4, Đồng Nai, Việt Nam"
+ },
+ "7125827": {
+  "x": 106.7061278,
+  "y": 10.7320993,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Hope Garden, Hồ Chí Minh, Việt Nam"
+ },
+ "7165803": {
+  "x": 105.5949156,
+  "y": 10.2560541,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! GO LAI VUNG, Việt Nam"
+ },
+ "7158385": {
+  "x": 108.1005332,
+  "y": 13.5456992,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Gia Lai, Gia Lai, Việt Nam"
+ },
+ "7115975": {
+  "x": 106.1812169,
+  "y": 11.3154182,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "TNI_TNI - Kho DC Tay Ninh, Tây Ninh, Việt Nam"
+ },
+ "7115052": {
+  "x": 108.1712119,
+  "y": 12.6612821,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Buon Ma Thuot, Việt Nam"
+ },
+ "7115977": {
+  "x": 106.620826,
+  "y": 10.7453904,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Chau Thanh A, Việt Nam"
+ },
+ "7108535": {
+  "x": 105.5252783,
+  "y": 10.2801076,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh THOT NOT, Cần Thơ, Việt Nam"
+ },
+ "7105757": {
+  "x": 106.6203496,
+  "y": 10.7796852,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Long Binh, Việt Nam"
+ },
+ "7115700": {
+  "x": 107.188763,
+  "y": 10.508068,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! Tam Ky, Việt Nam"
+ },
+ "6840627": {
+  "x": 109.2149487,
+  "y": 13.7554056,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Quy Nhon, Việt Nam"
+ },
+ "6840630": {
+  "x": 103.1531587,
+  "y": 22.0238046,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Da Lat, Việt Nam"
+ },
+ "7125214": {
+  "x": 106.7615316,
+  "y": 10.8557641,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 81 duong so 2, Hồ Chí Minh, Việt Nam"
+ },
+ "7130891": {
+  "x": 106.6991756,
+  "y": 10.7515683,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart A1.01.22 Tang 1 2 Thap A1 S, Hồ Chí Minh, Việt Nam"
+ },
+ "7124837": {
+  "x": 105.9425698,
+  "y": 21.0315466,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart 254 Co Bi, Hà Nội, Việt Nam"
+ },
+ "7162583": {
+  "x": 107.0814028,
+  "y": 10.3404264,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Nguyen Khe, Việt Nam"
+ },
+ "7111845": {
+  "x": 106.8225887,
+  "y": 10.8942484,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "AEON Cong Ty TNHH Viet Nam Dia Di, Việt Nam"
+ },
+ "7151419": {
+  "x": 105.9560609,
+  "y": 21.1248328,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! HUONG TRA, Việt Nam"
+ },
+ "7071266": {
+  "x": 106.7331065,
+  "y": 10.8014176,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Tops Market HO GUOM, Việt Nam"
+ },
+ "7165694": {
+  "x": 106.6522111,
+  "y": 10.8684307,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "AEON CONG TY TNHH VIET NAM CHI NH, Việt Nam"
+ },
+ "7080323": {
+  "x": 105.8286292,
+  "y": 20.9998667,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Tops Market LE TRONG TAN, Việt Nam"
+ },
+ "6840615": {
+  "x": 105.9016988,
+  "y": 21.0180529,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! HA LONG, Việt Nam"
+ },
+ "6840614": {
+  "x": 105.6293218,
+  "y": 21.29416,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! VINH PHUC, Vĩnh Phúc, Việt Nam"
+ },
+ "6840613": {
+  "x": 106.2668059,
+  "y": 11.0922346,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! HA PHONG, Việt Nam"
+ },
+ "6840612": {
+  "x": 106.1653422,
+  "y": 20.4166557,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Nam Dinh, Nam Định, Việt Nam"
+ },
+ "6840611": {
+  "x": 106.7057243,
+  "y": 20.8273921,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Hai Duong, Hải Dương, Việt Nam"
+ },
+ "6840609": {
+  "x": 106.6090205,
+  "y": 10.8890633,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Vinh, Việt Nam"
+ },
+ "6840577": {
+  "x": 106.618056,
+  "y": 17.4615025,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Viet Tri, Việt Nam"
+ },
+ "6840576": {
+  "x": 106.1882895,
+  "y": 20.0580482,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Ninh Binh, Ninh Bình, Việt Nam"
+ },
+ "6840488": {
+  "x": 107.0021921,
+  "y": 11.9000825,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi  Me Linh, Việt Nam"
+ },
+ "6840473": {
+  "x": 105.8830949,
+  "y": 21.049797,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Long Bien, Việt Nam"
+ },
+ "6840450": {
+  "x": 105.7854355,
+  "y": 20.9789425,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Tops Market GARDEN, Việt Nam"
+ },
+ "6840631": {
+  "x": 107.5946618,
+  "y": 16.465656,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Hue, Huế, Việt Nam"
+ },
+ "7129604": {
+  "x": 105.6776344,
+  "y": 18.7079497,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "KHO DC NGHE AN VIN, Nghệ An, Việt Nam"
+ },
+ "7165063": {
+  "x": 107.3524431,
+  "y": 21.0911844,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Hai Duong, Hải Phòng, Việt Nam"
+ },
+ "7153694": {
+  "x": 106.5852429,
+  "y": 10.8184715,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Bách Hóa Xanh Vinh, Việt Nam"
+ },
+ "7164773": {
+  "x": 106.6691653,
+  "y": 10.832231,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! DAN PHUONG, Việt Nam"
+ },
+ "7155773": {
+  "x": 106.0594554,
+  "y": 20.6554465,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! HUNG YEN, Hưng Yên, Việt Nam"
+ },
+ "7148601": {
+  "x": 105.9286162,
+  "y": 20.5509252,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! HA NAM, Hà Nam, Việt Nam"
+ },
+ "7144252": {
+  "x": 105.7854355,
+  "y": 20.9789425,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Tops Market PARKCITY, Việt Nam"
+ },
+ "7128317": {
+  "x": 104.0158888,
+  "y": 22.4338401,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! LAO CAI, Lào Cai, Việt Nam"
+ },
+ "7126256": {
+  "x": 105.6662196,
+  "y": 10.8338117,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! THAI BINH, Thái Bình, Việt Nam"
+ },
+ "7120478": {
+  "x": 105.8346786,
+  "y": 21.5711851,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "GO! THAI NGUYEN, Thái Nguyên, Việt Nam"
+ },
+ "6840641": {
+  "x": 105.9274578,
+  "y": 21.1490369,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Bac Giang, Bắc Giang, Việt Nam"
+ },
+ "6840610": {
+  "x": 105.7817141,
+  "y": 21.0547204,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "Sieu thi Thang Long, Việt Nam"
+ },
+ "7126344": {
+  "x": 105.8591394,
+  "y": 20.984344,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "TRUNG TAM PHAN PHOI AD HA NOI 2, Hà Nội, Việt Nam"
+ },
+ "7107041": {
+  "x": 106.6757427,
+  "y": 10.8316405,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "CN Cong Ty TNHH Phan Phoi Tien Tien, Việt Nam"
+ },
+ "6840246": {
+  "x": 106.6641539,
+  "y": 10.7521174,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "AEON Cong Ty TNHH Viet Nam CN Lon, Việt Nam"
+ },
+ "7128720": {
+  "x": 105.7950492,
+  "y": 21.0142213,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "TRUNG TAM PHAN PHOI KHU VUC HA NOI, Hà Nội, Việt Nam"
+ },
+ "7118342": {
+  "x": 105.9395468,
+  "y": 20.9912815,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Ocean Park, Việt Nam"
+ },
+ "7104973": {
+  "x": 106.1775105,
+  "y": 21.053449,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Nguyen Van Cu 2, Việt Nam"
+ },
+ "7104986": {
+  "x": 105.8279935,
+  "y": 21.0640797,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Xuan Dieu, Việt Nam"
+ },
+ "7105008": {
+  "x": 105.7961018,
+  "y": 21.0067651,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Tran Duy Hung, Việt Nam"
+ },
+ "7105007": {
+  "x": 105.7961242,
+  "y": 21.0351342,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Cau Giay, Việt Nam"
+ },
+ "7104992": {
+  "x": 105.8747613,
+  "y": 21.0780299,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Ha Dong, Việt Nam"
+ },
+ "7125174": {
+  "x": 105.9177576,
+  "y": 21.0460973,
+  "precision": "poi",
+  "source": "PHOTON",
+  "matched_query": "WinMart Almaz, Hà Nội, Việt Nam"
+ }
+}

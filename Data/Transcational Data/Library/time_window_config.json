@@ -1,0 +1,117 @@
+{
+ "don_vi_thoi_gian": "phút tính từ 00:00 của ngày giao (giá trị >1440 là sang ngày hôm sau)",
+ "tuan": {
+  "NPP/Công ty": {
+   "Thứ 2": [
+    "08:00",
+    "17:00"
+   ],
+   "Thứ 3": [
+    "08:00",
+    "17:00"
+   ],
+   "Thứ 4": [
+    "08:00",
+    "17:00"
+   ],
+   "Thứ 5": [
+    "08:00",
+    "17:00"
+   ],
+   "Thứ 6": [
+    "08:00",
+    "17:00"
+   ],
+   "Thứ 7": [
+    "08:00",
+    "12:00"
+   ],
+   "Chủ nhật": null
+  },
+  "Bán lẻ": {
+   "Thứ 2": [
+    "21:00",
+    "06:00"
+   ],
+   "Thứ 3": [
+    "21:00",
+    "06:00"
+   ],
+   "Thứ 4": [
+    "21:00",
+    "06:00"
+   ],
+   "Thứ 5": [
+    "21:00",
+    "06:00"
+   ],
+   "Thứ 6": [
+    "21:00",
+    "06:00"
+   ],
+   "Thứ 7": [
+    "21:00",
+    "06:00"
+   ],
+   "Chủ nhật": [
+    "21:00",
+    "06:00"
+   ]
+  },
+  "ghi_chu": "None = không nhận hàng. Giờ kết thúc nhỏ hơn giờ bắt đầu nghĩa là sang ngày hôm sau."
+ },
+ "profiles": {
+  "NPP/Công ty": {
+   "tw": [
+    [
+     "08:00",
+     "17:00"
+    ]
+   ],
+   "ly_do": "Giờ hành chính"
+  },
+  "Bán lẻ": {
+   "tw": [
+    [
+     "21:00",
+     "06:00"
+    ]
+   ],
+   "ly_do": "Ngoài giờ hành chính, tránh cao điểm 6–9h và 16–20h; xe tải >2,5 tấn bị hạn chế vào nội đô ban ngày; khớp với thực tế xe HCMT xuất kho 0–3h"
+  },
+  "Bán lẻ (phương án B - giữa ngày)": {
+   "tw": [
+    [
+     "09:00",
+     "16:00"
+    ]
+   ],
+   "ly_do": "Khoảng thấp điểm giữa hai giờ cao điểm, dùng để so sánh"
+  }
+ },
+ "profile_ban_le_dang_dung": "Bán lẻ",
+ "service_time": {
+  "co_dinh_phut": 15,
+  "phut_moi_m3": 2.0
+ },
+ "depot_mo_cua": [
+  "00:00",
+  "24:00"
+ ],
+ "thoi_gian_chay": {
+  "cong_thuc": "phút = quãng đường (km) / tốc độ (km/h) × 60",
+  "km_h_ban_dem": 50,
+  "km_h_ban_ngay": 30,
+  "ban_dem_tu": "21:00",
+  "ban_dem_den": "06:00",
+  "chon_toc_do": "theo khung giờ của khách được đến (bán lẻ ban đêm → 50 km/h, NPP ban ngày → 30 km/h)",
+  "quang_duong": "dùng dist_osrm_km.npy nếu có; nếu chỉ có haversine thì nhân he_so_duong_vong",
+  "he_so_duong_vong_khi_dung_haversine": 1.35
+ },
+ "doi_xe": {
+  "so_xe": "không giới hạn",
+  "suc_chua_m3": 16,
+  "moi_xe_1_chuyen": true,
+  "gioi_han_thoi_gian_tuyen": null
+ }
+}

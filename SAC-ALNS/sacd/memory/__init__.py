@@ -1,2 +1,2 @@
-from .base import LazyMultiStepMemory
-from .per import LazyPrioritizedMultiStepMemory
+from .base import ReplayMemory, MultiStepMemory
+from .per import PrioritizedMultiStepMemory
