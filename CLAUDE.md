@@ -58,7 +58,8 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
 - Tạo lại pool: `python -m alns.vrp.real_instances --data "../Data/Transcational Data" --out data/pool.json`
   (đọc `data.pool_fit_days` từ contract, D31; pool sinh với `fit_days` khác bị loader từ chối)
 - Tính sẵn giai đoạn 1 cho pool (nên làm trước train/collect): `python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl`
-- Thu dữ liệu GAT: `python -m GAT.collect --config GAT/config.yaml`
+- Thu dữ liệu GAT: `python -m GAT.collect --config GAT/config.yaml --workers 6` (quỹ đạo roulette giai đoạn 2,
+  state ở độ sâu 0–15.000 vòng, chỉ train/val; ~12–15 phút mỗi instance)
 - Pretrain GAT: `python -m GAT.pretrain --config GAT/config.yaml` → `GAT/checkpoints/gat_v1`
 - Train DSAC: `python train.py --mode standalone --seed 0` hoặc
   `python train.py --mode frozen_gat --gat_checkpoint GAT/checkpoints/gat_v1 --seed 0`

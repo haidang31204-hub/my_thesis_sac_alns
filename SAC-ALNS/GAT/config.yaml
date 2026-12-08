@@ -3,13 +3,17 @@
 contract: config/alns_contract.yaml
 # Mọi số dưới đây là điểm xuất phát chưa tune.
 
-# ---------- Thu dữ liệu (behavior policy = action ngẫu nhiên + SA) ----------
+# ---------- Thu dữ liệu (behavior policy = baseline roulette giai đoạn 2) ----------
 collect:
   output: GAT/data/gat_records.pkl
-  steps_per_instance: 200     # số vòng ALNS trên trajectory của mỗi instance
-  record_every: 5             # cứ 5 vòng lấy 1 incumbent làm state
-  probes_per_state: 6         # số action thử (trên bản sao) cho mỗi state
-  # SA: giống baseline / DSAC (D27): T0 Ropke từ giai đoạn 1, làm nguội auto theo search.stage2 của contract
+  # State lấy trên quỹ đạo giai đoạn 2 của baseline roulette (cùng lns, SA, làm nguội 25.000 vòng;
+  # chỉ tắt no_improve). Baseline thật dừng ở ~7.000-22.000 vòng (results/20261208-15*_baseline_*).
+  depths: [0, 100, 1000, 5000, 15000]   # vòng giai đoạn 2 lấy state
+  states_per_depth: 4         # ở mỗi độ sâu lấy 4 incumbent: vòng D, D+5, D+10, D+15
+  record_every: 5
+  probes_per_state: 6         # số action thử (trên bản sao, RNG riêng) cho mỗi state
+  splits: [train, val]        # không thu 8 ngày thật (test); pretrain chỉ dùng train/val
+  workers: 1                  # số tiến trình song song (mỗi tiến trình một instance)
   seed: 0
   stage1_cache: data/stage1_cache.pkl   # nghiệm giai đoạn 1 tính sẵn; không có thì tính khi thu
 

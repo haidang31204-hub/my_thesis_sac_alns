@@ -20,6 +20,7 @@ tính trên F với γ = 0:  T0 = worse_pct · F(S0) / ln(1 / accept_prob).
 
 Chạy baseline trên 8 ngày thật (từ thư mục SAC-ALNS):
     python -m alns.vrp.twostage --seeds 5 --name baseline
+    python -m alns.vrp.twostage --days 23.09.2026 --seed_start 3 --seeds 2 --name bu   # chạy bù seed 3, 4
 Ghi vào results/<ngày-giờ>_baseline/ (alns/vrp/outputs.py, docs/alns.md mục 9.5): summary.csv,
 routes.csv, stops.csv, runs/*.json, config.yaml, environment.json; và data/stage1_cache.pkl
 (nghiệm giai đoạn 1, chạy một lần mỗi ngày với seed 0).
@@ -458,7 +459,9 @@ def main():
     ap.add_argument("--config", default=os.path.join("config", "alns_contract.yaml"))
     ap.add_argument("--data", default=os.path.join("..", "Data", "Transcational Data"))
     ap.add_argument("--days", nargs="*", default=None, help="vd 25.09.2026; mặc định cả 8 ngày")
-    ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("--seeds", type=int, default=1, help="số seed: chạy seed_start … seed_start + seeds − 1")
+    ap.add_argument("--seed_start", type=int, default=0,
+                    help="seed đầu tiên (vd --seed_start 3 --seeds 2 = seed 3, 4; để chạy bù seed còn thiếu)")
     ap.add_argument("--iters", type=int, default=None,
                     help="số vòng giai đoạn 2 (mặc định theo contract: 25.000)")
     ap.add_argument("--log_every", type=int, default=1000, help="in tiến độ mỗi n vòng (0 = tắt)")
@@ -492,7 +495,7 @@ def main():
     cache = open_stage1_cache(a.save_stage1, cfg)
     for iid, data in real.items():
         start, sinfo = stage1_cached(data, cfg, iid, cache, a.save_stage1)
-        for seed in range(a.seeds):
+        for seed in range(a.seed_start, a.seed_start + a.seeds):
             print(f"== {iid} seed {seed}: giai đoạn 2 tối đa "
                   f"{cfg['search']['stage2']['iterations']} vòng", flush=True)
             best, info, details = solve(data, cfg, seed, start=start, start_info=sinfo)

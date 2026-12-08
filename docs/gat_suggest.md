@@ -6,6 +6,8 @@ nhiên (chỉ để đo thời gian / bộ nhớ, không nói gì về chất l�
 
 > **Cập nhật 08/12/2026 (alns.md v1.19):** đã sửa mục 1, 2, 3, 4, 5, 6, 8 (z chuẩn hóa bằng thống kê train, không
 > dùng adapter). Chi tiết: `docs/changes_2026-12-08.md` mục 9. Còn mở: mục 7, 9, 10 (báo theo thời gian), 11, 12.
+> **Cập nhật 08/12/2026 (alns.md v1.21):** đã sửa mục 9 (thu trên quỹ đạo roulette, độ sâu 0–15.000) và mục 12
+> (không thu split test). Chi tiết: `docs/changes_2026-12-08.md` mục 10.
 
 ## 0. Hiện trạng: pipeline đã đủ khâu
 

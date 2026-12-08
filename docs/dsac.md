@@ -94,7 +94,7 @@ Env (train) và `PolicySelector` (đánh giá) dựng φ bằng cùng hàm: env 
 | Thang (07/12) | **L_ref = 30 km, H_ref = 1.440 phút** (trước: 1,0 và giờ đóng cửa depot, hợp với dữ liệu sinh [0,1]) |
 | Encoder | GATv2 **thưa** (edge list) viết bằng PyTorch thuần, 2 lớp, 4 head, ẩn 64; readout [mean ‖ max ‖ depot] → **z 128 chiều**. Ngày 23/09 (N = 638): 19 ms / lần embed trên CPU |
 | Pretrain (`GAT/pretrain.py`) | Hai đầu phụ theo action: dự đoán **feasible** (BCE) và **delta tương đối (F(S) − F(S')) / F(S)** (Huber, chỉ trên record feasible); mỗi mẫu là một state + mọi action đã thử, batch theo tổng số node; chọn checkpoint theo val loss |
-| Thu dữ liệu (`GAT/collect.py`) | Từ nghiệm giai đoạn 1 (cùng cache), đi 200 vòng bằng action ngẫu nhiên + SA; cứ 5 vòng lấy incumbent làm state, thử 6 action trên bản sao để lấy nhãn |
+| Thu dữ liệu (`GAT/collect.py`) | Từ nghiệm giai đoạn 1 (cùng cache), chạy giai đoạn 2 của baseline roulette (`twostage.lns`, SA D27, tắt `no_improve`); ở mỗi độ sâu 0, 100, 1.000, 5.000, 15.000 vòng lấy 4 incumbent làm state, thử 6 action trên bản sao (RNG riêng) để lấy nhãn. Chỉ pool train/val |
 | Đóng băng | `FrozenGraphEncoder` chạy `no_grad`; `assert_encoder_excluded` bảo đảm tham số GAT không nằm trong optimizer của SAC; loader so `contract_id` |
 | Nối với DSAC | z chuẩn hóa (z − mean) / std theo state train (`z_normalizer.json`) cho cùng thang với phi; z cache theo incumbent, chỉ embed lại khi nghiệm đổi |
 
@@ -135,10 +135,10 @@ python -m sacd.evaluate --mode frozen_gat --checkpoint logs/frozen_gat/<run>/mod
 Train: 100 vòng / episode. Đánh giá: tới 25.000 vòng (như baseline). **Quyết định 08/12:** chỉ dùng làm nguội theo tỉ lệ tiến độ (D24), **không** thêm DSAC-Hybrid / GRLOS-M; train horizon 1.000 để mở (làm nếu kết quả đánh giá cho thấy lệch). Phân tích lợi và hại: mục 9.3.
 
 ### 6.2. Kích thước graph cho GAT
-Ngày T2/T4 có 538–637 node sau D20. GAT dày dùng tensor cạnh N × N × 6 và attention N × N × 4 head: một graph 637 node ~10 MB cạnh, batch 32 có thể vượt RAM / thời gian khi pretrain. Cần đo khi GĐ7; nếu nặng thì giảm batch, dùng k láng giềng gần nhất thay đồ thị đầy đủ (đổi schema), hoặc gộp các phần cùng khách thành một node khi dựng graph.
+Đã xử lý từ v1.19: graph thưa (k-NN 16 + depot + cùng khách / site + cung route), ~20 cạnh mỗi node; graph 637 node còn 0,45 MB cạnh, embed 19 ms, batch 32 forward + backward 1,4 s trên CPU (`docs/changes_2026-12-08.md` mục 9).
 
 ### 6.3. SA khi thu dữ liệu GAT
-`GAT/collect.py` vẫn dùng SA riêng (T0 = 0,05·F0, c = 0,98) cho trajectory thu nhãn. Đây là behavior policy để lấy dữ liệu, không ảnh hưởng so sánh, nhưng nên ghi trong báo cáo (hoặc đổi sang SA của D27 cho thống nhất).
+Đã xử lý: từ v1.16 dùng SA của D27; từ v1.21 quỹ đạo thu chính là giai đoạn 2 của baseline roulette. Cần ghi trong báo cáo: z được học trên state của roulette (độ sâu 0–15.000 vòng), không phải state do DSAC tạo ra.
 
 ### 6.4. Reward và tham số SAC chưa tune
 Từ 08/12 reward đã chuẩn hóa theo F0 (mục 9.2), nên ngày nhỏ (F ~600) và ngày lớn (F ~4.000–8.000) cùng thang. β, λ, scale, lr vẫn là giá trị khởi điểm; target entropy ratio cần tune (mục 9.1).

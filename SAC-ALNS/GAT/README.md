@@ -19,14 +19,14 @@ Chỉ cần PyTorch thuần, không cần PyTorch Geometric. Lớp GATv2 chạy 
 ## Chạy (luôn chạy từ thư mục `SAC-ALNS`)
 
 ```bash
-# 1) Thu dữ liệu: trajectory ALNS + probe action -> GAT/data/gat_records.pkl
-python -m GAT.collect --config GAT/config.yaml
+# 1) Thu dữ liệu: quỹ đạo roulette giai đoạn 2 + probe action -> GAT/data/gat_records.pkl
+python -m GAT.collect --config GAT/config.yaml --workers 6
 
 # 2) Pretrain encoder + auxiliary heads -> GAT/checkpoints/gat_v2/
 python -m GAT.pretrain --config GAT/config.yaml
 
-# Kiểm tra nhanh: 3 instance mỗi split, 30 vòng mỗi instance, file riêng
-python -m GAT.collect --limit 3 --steps 30 --output GAT/data/smoke.pkl
+# Kiểm tra nhanh: 2 instance mỗi split, độ sâu tới 1.000 vòng, file riêng (~2 phút với 2 tiến trình)
+python -m GAT.collect --limit 2 --depths 0 100 1000 --workers 2 --output GAT/data/smoke.pkl
 ```
 
 Nên tính sẵn giai đoạn 1 cho pool trước (`python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl`);
@@ -85,8 +85,14 @@ không chạy encoder lại (`n_calls` / `n_embed` để đo). Kết quả giố
 
 1. **Nhãn feasibility ít thông tin.** Giai đoạn 2 khóa số xe ở N\* nên có thất bại thật, nhưng tỷ lệ khả thi vẫn cao
    (lần chạy thử 08/12: 0,77 train, 0,96 trên ngày thật). Tín hiệu chính là delta.
-2. **Behavior policy thu dữ liệu** là action ngẫu nhiên + SA từ nghiệm giai đoạn 1, chỉ 200 vòng đầu: phân phối state
-   khác lúc DSAC đánh giá (25.000 vòng). Đề xuất thu trên quỹ đạo roulette nhiều độ sâu: `docs/gat_suggest.md` mục 9.
+2. **Phân phối state pretrain = quỹ đạo baseline roulette** (từ 08/12, `docs/gat_suggest.md` mục 9): giai đoạn 2
+   chạy đúng `twostage.lns` + Roulette (chỉ tắt `no_improve`), lấy 4 incumbent ở mỗi độ sâu 0, 100, 1.000, 5.000,
+   15.000 vòng; chỉ pool train/val. z vì vậy học trên state của roulette, không phải state do chính DSAC tạo ra:
+   ghi rõ điều này trong báo cáo. Incumbent đầu quỹ đạo có F *tăng* so với nghiệm giai đoạn 1 (SA nhiệt cao nhận
+   nghiệm tệ hơn), đó là hành vi của baseline.
+   **Chi phí:** mỗi instance chạy ~15.000 vòng, ~12–15 phút (đo 08/12: 1.000 vòng hết 51–68 s với 2 tiến trình).
+   340 instance với 6 tiến trình ≈ 12–14 giờ. Muốn nhanh hơn: `--limit` (ít instance train hơn) hoặc bỏ độ sâu
+   15.000 (`--depths 0 100 1000 5000`, ~1/3 thời gian).
 3. Chưa có đặc trưng toàn cục của nghiệm trong z (số xe / N\*, tổng SPLIT, tổng OT); một phần đã có trong phi.
 4. Logic routing đã nằm trong `alns/vrp/` (05/12/2026). Các lỗi còn lại của ALNS legacy: xem `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md`.
 5. Các hyperparameter trong `config.yaml` chưa được tune. Checkpoint có loss tốt chỉ chứng minh điều đó trên auxiliary task, không chứng minh DSAC sẽ tốt hơn.
