@@ -46,3 +46,5 @@ Dữ liệu cho phần này gần như đã có trong thư mục kết quả c�
 - [ ] Rò rỉ nhẹ: bộ sinh pool lấy phân phối nhu cầu từ chính 8 ngày test (`SAC-ALNS/report.md` mục 4).
 - [ ] Chia phần lũy thừa 2 (D20) là cách hiện thực của tác giả, không theo thùng thật.
 - [ ] Các điểm khác bài gốc Ropke & Pisinger (2006): D24 làm nguội tự chỉnh, D25 dừng sớm (`min_bank: 0`, `no_improve`), D26 giai đoạn 1 chạy một lần.
+- [ ] DSAC train với episode 100 vòng nhưng đánh giá tới 25.000 vòng (`docs/dsac.md` mục 9.3): φ[6] (không cải thiện / M) bị co lại khi M lớn, và F/F0 khi chạy dài xuống thấp hơn vùng agent đã thấy lúc train. Không dùng DSAC-Hybrid; train horizon 1.000 để mở.
+- [ ] Không dùng factorized policy (`docs/dsac.md` mục 9.4): một softmax chung cho 90 action; ghi là hướng phát triển.

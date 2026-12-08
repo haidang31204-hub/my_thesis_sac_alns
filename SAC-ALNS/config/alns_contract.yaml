@@ -1,7 +1,7 @@
 # Routing contract dùng chung cho ALNS, GAT và DSAC.
 # Đổi bất kỳ mục nào trong file này => registry/objective/split đổi =>
 # phải thu dữ liệu lại, pretrain GAT lại và train DSAC lại (loader sẽ từ chối checkpoint cũ).
-# Thông số ĐÃ CHỐT và lý do: docs/alns.md v1.7. Đợt sửa gộp GĐ2-GĐ5: 07/12/2026.
+# Thông số ĐÃ CHỐT và lý do: docs/alns.md (v1.14). Đợt sửa gộp GĐ2-GĐ5: 07/12/2026.
 
 # ---------- Dữ liệu ----------
 # Mặc định: dữ liệu thật HCM (alns/vrp/real_instances.py). pool.json chưa có thì tự sinh
@@ -14,6 +14,11 @@ data:
   max_route_duration: 720     # D23: ràng buộc CỨNG thời lượng tuyến (về - xuất phát) <= 12 giờ; null = không giới hạn
   split_min_part_m3: 0.5      # D10b: chia khách NPP thành phần d/2, d/4, ... (phần nhỏ nhất <= 0,5 m³)
                               # để ALNS tách được theo xe; null = không chia (chỉ chia bắt buộc > 16 m³)
+  pool_fit_days: [17.09.2026, 18.09.2026, 21.09.2026, 22.09.2026, 24.09.2026]
+                              # D31: bộ sinh pool (nhu cầu, tần suất khách, quy mô kịch bản) chỉ ước lượng
+                              # từ các ngày này; 19/09, 23/09, 25/09 là test giữ ngoài (held-out). null = cả 8 ngày (cũ)
+  site_key: point_id          # D28: các mã khách cùng point_id (cùng địa chỉ giao) là một site: trên một xe
+                              # phải liền nhau và chỉ tính 15 phút cố định một lần; null = site theo customer_key
   instance_dir: null          # (cũ) thư mục *.pkl kiểu PPO-ALNS; dùng khi pool = null
   generate:                   # (cũ) dùng khi pool = null và instance_dir = null: instance R-type [0,1]
     num_instances: 30
@@ -27,20 +32,20 @@ data:
   seed: 0
 
 # ---------- Action registry (dùng chung cho baseline, GAT, DSAC) ----------
-# 6 destroy x 3 repair x 5 degree = 90 action (docs/alns.md mục 2; D2, D3).
+# 6 destroy x 3 repair x 4 degree = 72 action (docs/alns.md mục 2; D2, D3, D30).
 # Thứ tự operator quyết định action_id: KHÔNG đổi khi đã có checkpoint.
 actions:
   destroy: [random_customer_removal, random_route_removal, string_removal,
             worst_removal, sequence_removal, related_removal]
   repair: [greedy_repair, criticality_repair, regret_repair]
-  degrees: [0.10, 0.20, 0.30, 0.40, 0.50]
+  degrees: [0.10, 0.20, 0.30, 0.40]   # D30 (08/12/2026): bỏ 0.50, bằng chứng docs/improve.md mục 1
   repair_max_tries: 1
   max_remove: 100             # D19: count = min(ceil(rho*n), 100) cho MỌI degree (Ropke & Pisinger 2006)
   max_vehicles: null          # D8: không giới hạn; giai đoạn 2 khóa ở N* qua state.max_routes
   # Sức chứa D9 = 16 m³: lấy từ dữ liệu (data["capacity"])
 
 # ---------- Objective (dùng chung cho ALNS, SA, nhãn delta, reward) ----------
-# docs/alns.md v1.7 mục 3:
+# docs/alns.md mục 3:
 #   giai đoạn 1: F1 = gamma*|bank| + distance*km + overtime*phút_OT          (D16: không có c_s)
 #   giai đoạn 2: F  = split*SPLIT + distance*km + overtime*phút_OT, số xe khóa ở N*
 # Số xe KHÔNG nằm trong F (bỏ c_v từ v1.4): giảm bằng hai giai đoạn (alns/vrp/twostage.py).

@@ -1,0 +1,11 @@
+{
+ "git_commit": "5594b0a5737b9b95218567692e0d4d210f997a43",
+ "git_dirty": true,
+ "python": "3.11.16",
+ "numpy": "2.4.6",
+ "platform": "Windows-10-10.0.26300-SP0",
+ "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+ "cpu_count": 12,
+ "started": "2026-12-08 14:57:10",
+ "command": "C:\\Users\\oncem\\OneDrive\\Tài liệu\\Obsidian Vault\\Thesis\\Thesis\\Thesis code\\SAC-ALNS\\alns\\vrp\\twostage.py --days 19.09.2026 --iters 500 --name thu"
+}

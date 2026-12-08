@@ -1,5 +1,5 @@
 """
-ALNS hai giai đoạn theo Ropke & Pisinger (2006, mục 3.7), docs/alns.md v1.7 (D11, D12, D16, D17).
+ALNS hai giai đoạn theo Ropke & Pisinger (2006, mục 3.7), docs/alns.md (D11, D12, D16, D17).
 
 Giai đoạn 1 (giảm xe):
     Từ nghiệm hợp lệ, bỏ route có ít m³ nhất, đưa các khách của nó vào request bank,
@@ -19,11 +19,10 @@ Nhiệt độ đầu (Ropke 3.5): nghiệm tệ hơn worse_pct được nhận v
 tính trên F với γ = 0:  T0 = worse_pct · F(S0) / ln(1 / accept_prob).
 
 Chạy baseline trên 8 ngày thật (từ thư mục SAC-ALNS):
-    python -m alns.vrp.twostage --seeds 5 --out results/baseline_real.csv
-Ghi (docs/alns.md mục 9.5): results/baseline_real.csv (tổng hợp), results/baseline_real_routes.csv
-(mỗi tuyến một dòng), results/baseline_real_stops.csv (mỗi lần ghé một dòng),
-results/runs/<ngày>_roulette_seed<k>.json (trace hội tụ, thống kê operator, tuyến),
-data/stage1_cache.pkl (nghiệm giai đoạn 1, chạy một lần mỗi ngày với seed 0).
+    python -m alns.vrp.twostage --seeds 5 --name baseline
+Ghi vào results/<ngày-giờ>_baseline/ (alns/vrp/outputs.py, docs/alns.md mục 9.5): summary.csv,
+routes.csv, stops.csv, runs/*.json, config.yaml, environment.json; và data/stage1_cache.pkl
+(nghiệm giai đoạn 1, chạy một lần mỗi ngày với seed 0).
 
 Làm nguội: search.stageX.cooling = auto -> c = end_temp_frac^(1/số vòng) (cooling_rate).
 Dừng sớm: giai đoạn 1 theo tau (min_bank = 0: kể cả khi bank < 5); giai đoạn 2 theo no_improve
@@ -74,14 +73,15 @@ class Roulette:
         self.score = [np.zeros_like(self.w[0]), np.zeros_like(self.w[1])]
         self.uses = [np.zeros_like(self.w[0]), np.zeros_like(self.w[1])]
 
-    def pick(self, rng):
+    def pick(self, rng, view=None):
         d = int(rng.choice(len(self.w[0]), p=self.w[0] / self.w[0].sum()))
         r = int(rng.choice(len(self.w[1]), p=self.w[1] / self.w[1].sum()))
         k = int(rng.integers(len(self.registry.degrees)))
         return d, r, k
 
-    def update(self, d, r, outcome):
-        """outcome: 0 best mới, 1 tốt hơn current, 2 nhận nghiệm tệ hơn, None không điểm."""
+    def update(self, d, r, outcome, info=None):
+        """outcome: 0 best mới, 1 tốt hơn current, 2 nhận nghiệm tệ hơn, None không điểm.
+        info (không dùng ở đây): xem lns(); dành cho bộ chọn khác như sacd.selector.PolicySelector."""
         for j, i in ((0, d), (1, r)):
             self.uses[j][i] += 1
             if outcome is not None:
@@ -138,6 +138,13 @@ def lns(data, bridge, state, obj_cfg, rng, stage, iters, T0, cooling, selector,
         stop_when_bank_empty=False, tau=None, min_bank=0, no_improve=None, time_limit=None,
         log_every=0, label="", stats=None, trace=None, trace_every=100, it_offset=0):
     """Một lần chạy ALNS + SA. stage=1: F1 và cho phép request bank; stage=2: F.
+    selector: bộ chọn operator, giao diện
+        pick(rng, view) -> (d, r, k)       view = {it, iters, cur, best, F_cur, F_best, T, T0}
+        update(d, r, outcome, info)        info = {accepted, failed, F_prev, F_cur, F_best,
+                                                    improved_best, T, n_vehicles, result, k}
+                                           result: best / better / accepted / rejected / failed
+      Roulette (baseline) bỏ qua view / info; DSAC (sacd.selector.PolicySelector) dùng chúng.
+      Mọi phương pháp dùng CHUNG vòng lặp này: cùng SA, làm nguội, dừng sớm, trace, thống kê.
     Dừng sớm:
       giai đoạn 1: bank rỗng; hoặc tau vòng liền bank nhỏ nhất không giảm (khi bank >= min_bank);
       giai đoạn 2: no_improve vòng liền best không giảm; hoặc quá time_limit giây.
@@ -154,9 +161,13 @@ def lns(data, bridge, state, obj_cfg, rng, stage, iters, T0, cooling, selector,
     fails = 0
     reason = "budget"
     for it in range(1, iters + 1):
-        d, r, k = selector.pick(rng)
+        view = {"it": it - 1, "iters": iters, "cur": cur, "best": best, "F_cur": F_cur,
+                "F_best": F_best, "T": T, "T0": T0}
+        d, r, k = selector.pick(rng, view)
         cand, _ = bridge.try_action(cur, bridge.registry.encode(d, r, k), rng,
                                     allow_bank=(stage == 1))
+        F_prev, best_before = F_cur, F_best
+        accepted = False
         outcome = None
         if cand is None:
             result = "failed"
@@ -170,6 +181,7 @@ def lns(data, bridge, state, obj_cfg, rng, stage, iters, T0, cooling, selector,
             else:
                 result = "rejected"
             if sa_accept(F_c - F_cur, T, rng):
+                accepted = True
                 if outcome is None:
                     result = "accepted"
                     if F_c > F_cur + 1e-9:
@@ -178,10 +190,13 @@ def lns(data, bridge, state, obj_cfg, rng, stage, iters, T0, cooling, selector,
                 if F_c < F_best - 1e-9:
                     best, F_best = cand, F_c
                     last_best = it
-        selector.update(d, r, outcome)
+        T *= cooling
+        selector.update(d, r, outcome, {
+            "accepted": accepted, "failed": cand is None, "F_prev": F_prev, "F_cur": F_cur,
+            "F_best": F_best, "improved_best": F_best < best_before - 1e-9, "T": T,
+            "n_vehicles": len(cur.routes), "result": result, "k": k})
         if stats is not None:
             stats.add(d, r, k, result)
-        T *= cooling
         if trace is not None and (it % trace_every == 0 or it == 1):
             trace.append({"iter": it_offset + it, "F_current": round(F_cur, 3),
                           "F_best": round(F_best, 3), "T": round(T, 4),
@@ -283,7 +298,7 @@ def optimize(data, bridge, start, obj_cfg, search_cfg, rng, T0, selector=None, s
                   "stop_reason_stage2": why}
 
 
-def solve(data, cfg, seed=0, start=None, start_info=None):
+def solve(data, cfg, seed=0, start=None, start_info=None, selector=None):
     """Baseline roulette ALNS hai giai đoạn. cfg = contract (actions, objective, search).
     start/start_info: nghiệm giai đoạn 1 có sẵn (từ cache) -> chỉ chạy giai đoạn 2.
     Trả (best, info: số liệu tổng hợp, details: trace + thống kê operator để ghi JSON)."""
@@ -295,6 +310,7 @@ def solve(data, cfg, seed=0, start=None, start_info=None):
     obj = cfg["objective"]
     t0 = time.time()
     st1 = OpStats(registry)
+    cached = start is not None
     if start is None:
         start, start_info = reduce_vehicles(data, bridge, obj, cfg["search"], rng, stats=st1)
     start = start.copy()
@@ -302,7 +318,7 @@ def solve(data, cfg, seed=0, start=None, start_info=None):
     p1 = objective_parts(data, start.routes, obj)
     st2 = OpStats(registry)
     trace = []
-    selector = Roulette(registry, cfg["search"]["roulette"])
+    selector = selector or Roulette(registry, cfg["search"]["roulette"])
     best, info2 = optimize(data, bridge, start, obj, cfg["search"], rng, start_info["T0"],
                            selector=selector, stats=st2, trace=trace)
     p2 = objective_parts(data, best.routes, obj)
@@ -310,16 +326,20 @@ def solve(data, cfg, seed=0, start=None, start_info=None):
     info.update(info2)
     info.update({
         "splits_stage1": p1["splits"], "km_stage1": round(p1["distance"], 2),
+        "overtime_stage1": round(p1["overtime"], 1), "F_stage1": round(p1["objective"], 2),
         "N": p2["n_vehicles"], "splits": p2["splits"], "km": round(p2["distance"], 2),
         "overtime": round(p2["overtime"], 1), "F": round(p2["objective"], 2),
-        "sec": round(info["sec_stage1"] + time.time() - t0, 2),
+        # sec = thời gian của CHÍNH lần chạy này; giai đoạn 1 lấy từ cache thì không cộng sec_stage1
+        "stage1_cached": cached,
+        "sec": round(time.time() - t0, 2),
     })
     details = {
         "stage1": {"info": {k: v for k, v in start_info.items() if k != "trace"},
                    "trace": start_info.get("trace", []), "operators": st1.to_dict()},
         "stage2": {"trace": trace, "operators": st2.to_dict(),
-                   "roulette_weights": {"destroy": dict(zip(registry.destroy, selector.w[0].round(4).tolist())),
-                                        "repair": dict(zip(registry.repair, selector.w[1].round(4).tolist()))},
+                   "roulette_weights": ({"destroy": dict(zip(registry.destroy, selector.w[0].round(4).tolist())),
+                                         "repair": dict(zip(registry.repair, selector.w[1].round(4).tolist()))}
+                                        if isinstance(selector, Roulette) else None),
                    "final_parts": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in p2.items()}},
     }
     return best, info, details
@@ -331,29 +351,54 @@ def stage1_cache_key(cfg):
     reg = ActionRegistry.from_config(cfg["actions"])
     return (reg.registry_id(), repr(sorted(cfg["objective"].items())),
             repr(sorted(cfg["search"]["stage1"].items())), cfg["actions"].get("max_remove"),
-            cfg["data"].get("max_route_duration"), cfg["data"].get("split_min_part_m3"))
+            cfg["data"].get("max_route_duration"), cfg["data"].get("split_min_part_m3"),
+            cfg["data"].get("site_key"), cfg["data"].get("pool_fit_days"))
 
 
-def build_stage1_cache(instances, cfg, seed=0, path=None, verbose=True):
+def _stage1_job(job):
+    """Một instance của build_stage1_cache (hàm cấp module để multiprocessing pickle được)."""
+    iid, data, cfg, seed = job
+    state, info = stage1_start(data, cfg, seed)
+    return iid, [list(map(int, r)) for r in state.routes], info
+
+
+def build_stage1_cache(instances, cfg, seed=0, path=None, verbose=True, workers=1):
     """Chạy giai đoạn 1 một lần cho mỗi instance: {instance_id: routes}. DSAC / GAT bắt đầu từ đây.
-    Ghi dần vào `path` (chạy lại thì bỏ qua instance đã có)."""
+    Ghi dần vào `path` (chạy lại thì bỏ qua instance đã có).
+    workers > 1: chạy song song nhiều instance (mỗi instance vẫn seed cố định, nên kết quả giống hệt
+    khi chạy tuần tự; chỉ thứ tự ghi khác). Trên Windows phải gọi từ trong `if __name__ == "__main__"`."""
     out = {"key": stage1_cache_key(cfg), "routes": {}, "info": {}}
     old = load_stage1_cache(path, cfg)
     if old is not None:
         out = old
-    for iid, data in instances.items():
-        if iid in out["routes"]:
-            continue
-        state, info = stage1_start(data, cfg, seed)
-        out["routes"][iid] = [list(map(int, r)) for r in state.routes]
-        out["info"][iid] = info
-        if verbose:
-            print(f"[stage1] {iid}: N0={info['N0']} -> N*={info['N_star']} (lb {info['lb']}), "
-                  f"{info['iters_stage1']} vòng, {info['sec_stage1']} s", flush=True)
-        if path:
-            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-            with open(path, "wb") as f:
-                pickle.dump(out, f)
+    jobs = [(iid, data, cfg, seed) for iid, data in instances.items() if iid not in out["routes"]]
+    if verbose:
+        print(f"[stage1] {len(jobs)} instance cần chạy, {len(out['routes'])} đã có trong cache, "
+              f"{workers} tiến trình", flush=True)
+    t0 = time.time()
+    if workers > 1 and len(jobs) > 1:
+        import multiprocessing as mp
+        pool = mp.Pool(workers)
+        results = pool.imap_unordered(_stage1_job, jobs)
+    else:
+        pool = None
+        results = map(_stage1_job, jobs)
+    try:
+        for n, (iid, routes, info) in enumerate(results, 1):
+            out["routes"][iid] = routes
+            out["info"][iid] = info
+            if verbose:
+                print(f"[stage1] {n}/{len(jobs)} {iid}: N0={info['N0']} -> N*={info['N_star']} "
+                      f"(lb {info['lb']}), {info['iters_stage1']} vòng, {info['sec_stage1']} s "
+                      f"(tổng {time.time() - t0:.0f} s)", flush=True)
+            if path:
+                os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+                with open(path, "wb") as f:
+                    pickle.dump(out, f)
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
     return out
 
 
@@ -385,6 +430,27 @@ def stage1_start(data, cfg, seed=0, cache=None, instance_id=None):
                            np.random.default_rng(seed))
 
 
+def open_stage1_cache(path, cfg):
+    return load_stage1_cache(path, cfg) or {"key": stage1_cache_key(cfg), "routes": {}, "info": {}}
+
+
+def stage1_cached(data, cfg, iid, cache, path=None):
+    """Giai đoạn 1 chạy MỘT lần cho mỗi ngày (seed 0) và lưu vào cache (D26): mọi seed của baseline
+    và mọi phương pháp DSAC (sacd/evaluate.py) bắt đầu giai đoạn 2 từ cùng nghiệm này."""
+    start, sinfo = stage1_start(data, cfg, seed=0, cache=cache, instance_id=iid)
+    if iid not in cache["routes"]:
+        cache["routes"][iid] = [list(map(int, r)) for r in start.routes]
+        cache["info"][iid] = sinfo
+        if path:
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            with open(path, "wb") as f:
+                pickle.dump(cache, f)
+    print(f"== {iid}: {data['dimension'] - 1} node, giai đoạn 1: N {sinfo['N0']} -> "
+          f"{sinfo['N_star']} (lb {sinfo['lb']}), {sinfo['iters_stage1']} vòng, "
+          f"dừng vì {sinfo.get('stop_reason_stage1')}", flush=True)
+    return start, sinfo
+
+
 def main():
     from .contract import load_config
     from .real_instances import Library
@@ -396,12 +462,15 @@ def main():
     ap.add_argument("--iters", type=int, default=None,
                     help="số vòng giai đoạn 2 (mặc định theo contract: 25.000)")
     ap.add_argument("--log_every", type=int, default=1000, help="in tiến độ mỗi n vòng (0 = tắt)")
-    ap.add_argument("--out", default=os.path.join("results", "baseline_real.csv"))
+    ap.add_argument("--name", default="baseline", help="tên đợt chạy (thư mục results/<ngày-giờ>_<name>)")
+    ap.add_argument("--out_dir", default=None, help="thư mục kết quả; mặc định results/<ngày-giờ>_<name>")
     ap.add_argument("--save_stage1", default=os.path.join("data", "stage1_cache.pkl"),
                     help="file cache giai đoạn 1 của các ngày thật (đọc lại nếu khớp contract)")
     ap.add_argument("--stage1_cache", default=None,
                     help="chỉ chạy giai đoạn 1 cho mọi instance của contract (pool) và ghi cache, "
                          "vd data/stage1_cache.pkl")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="số tiến trình song song khi dùng --stage1_cache (vd bằng số nhân CPU - 1)")
     a = ap.parse_args()
     cfg = load_config(a.config)
     cfg["search"]["log_every"] = a.log_every
@@ -410,40 +479,29 @@ def main():
     if a.stage1_cache:
         from .instances import load_or_create_instances
         instances, _, _ = load_or_create_instances(cfg["data"])
-        build_stage1_cache(instances, cfg, path=a.stage1_cache)
+        build_stage1_cache(instances, cfg, path=a.stage1_cache, workers=a.workers)
         return
     from .instances import prepare
     from . import outputs
     lib = Library(a.data)
-    real = {k: prepare(lib, v, cfg["data"]) for k, v in lib.load_real_days().items()}
+    orig_days = lib.load_real_days()
+    real = {k: prepare(lib, v, cfg["data"]) for k, v in orig_days.items()}
     if a.days:
         real = {k: v for k, v in real.items() if k[len("real_"):] in a.days}
-    files = outputs.OutputFiles(a.out, method="roulette")
-    cache = load_stage1_cache(a.save_stage1, cfg) or {"key": stage1_cache_key(cfg), "routes": {}, "info": {}}
+    files = outputs.OutputFiles(a.out_dir or outputs.default_out_dir(a.name), "roulette", cfg)
+    cache = open_stage1_cache(a.save_stage1, cfg)
     for iid, data in real.items():
-        # Giai đoạn 1 chạy MỘT lần cho mỗi ngày (seed 0) và lưu cache: mọi seed của baseline và
-        # mọi phương pháp DSAC bắt đầu giai đoạn 2 từ cùng nghiệm này (so sánh công bằng).
-        start, sinfo = stage1_start(data, cfg, seed=0, cache=cache, instance_id=iid)
-        if iid not in cache["routes"]:
-            cache["routes"][iid] = [list(map(int, r)) for r in start.routes]
-            cache["info"][iid] = sinfo
-            if a.save_stage1:
-                os.makedirs(os.path.dirname(os.path.abspath(a.save_stage1)), exist_ok=True)
-                with open(a.save_stage1, "wb") as f:
-                    pickle.dump(cache, f)
-        print(f"== {iid}: {data['dimension'] - 1} node, giai đoạn 1: N {sinfo['N0']} -> "
-              f"{sinfo['N_star']} (lb {sinfo['lb']}), {sinfo['iters_stage1']} vòng, "
-              f"dừng vì {sinfo.get('stop_reason_stage1')}", flush=True)
+        start, sinfo = stage1_cached(data, cfg, iid, cache, a.save_stage1)
         for seed in range(a.seeds):
             print(f"== {iid} seed {seed}: giai đoạn 2 tối đa "
                   f"{cfg['search']['stage2']['iterations']} vòng", flush=True)
             best, info, details = solve(data, cfg, seed, start=start, start_info=sinfo)
-            files.add_run(iid, data, cfg, seed, best.routes, info, details)
+            files.add_run(iid, data, cfg, seed, best.routes, info, details, orig=orig_days[iid])
             print(f"{iid} seed {seed}: N {info['N0']} -> {info['N']} (lb {info['lb']}), "
                   f"tách {info['splits']}, {info['km']} km, OT {info['overtime']} phút, "
                   f"giai đoạn 2 {info['iters_stage2']} vòng ({info['stop_reason_stage2']}), "
                   f"{info['sec']} s", flush=True)
-    print(f"Đã ghi: {files.summary_path}, {files.routes_path}, {files.stops_path}, {files.runs_dir}/")
+    print(f"Đã ghi vào {files.out_dir}")
 
 
 if __name__ == "__main__":

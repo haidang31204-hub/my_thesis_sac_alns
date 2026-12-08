@@ -1,5 +1,5 @@
 """
-6 destroy operator theo contract docs/alns.md v1.7 (mục 2.2, 2.3; D3, D19).
+6 destroy operator theo contract docs/alns.md (mục 2.2, 2.3; D3, D19, D29).
 
 Mọi operator có dạng  op(state, rng, count=None)  và xóa ĐÚNG `count` lần ghé
 (hoặc tất cả lần ghé đang nằm trên route nếu ít hơn), rồi đưa chúng vào state.unassigned.
@@ -13,8 +13,11 @@ import math
 
 import numpy as np
 from .initial import neighbors
+from .routing import evaluate_schedule
 
 WORST_P = 3          # độ ngẫu nhiên của worst removal, Ropke & Pisinger (2006): p_worst = 3
+SHAW_P = 6           # độ ngẫu nhiên của related (Shaw) removal, Ropke & Pisinger (2006): p = 6
+SHAW_W = (9.0, 3.0, 2.0)   # trọng số khoảng cách, giờ phục vụ, khối lượng (phi, chi, psi), như bài gốc
 
 
 def remove_empty_routes(state):
@@ -131,22 +134,28 @@ def create_string_removal_operator(data, max_remove=None):
 def create_related_removal_operator(data, max_remove=None):
     n_total = data["dimension"] - 1
     D = np.asarray(data["edge_weight"], dtype=np.float64)
-    D_norm = D / np.max(D)
+    D_norm = D / max(float(np.max(D)), 1e-9)
+    q = np.asarray(data["demand"], dtype=np.float64)
+    q_norm = q / max(float(np.max(q[1:])), 1e-9)
+    phi, chi, psi = SHAW_W
 
     def related_removal(state, rng, count=None):
-        """
-        Relatedness: 1 / (d_ij / d_max + cùng_route + 0.1) (giữ công thức bản cũ).
-        Chọn khách gốc ngẫu nhiên; mỗi bước chọn một khách đã xóa làm tham chiếu và xóa
-        khách liên quan nhất, đến khi đủ `count`.
-        """
+        """Shaw removal theo Ropke & Pisinger (2006, mục 3.1.1), D29.
+        Độ liên quan R(i, j) = phi·d_ij/d_max + chi·|T_i - T_j|/(T_max - T_min) + psi·|q_i - q_j|/q_max
+        (R nhỏ = liên quan nhiều; T = giờ bắt đầu phục vụ trong nghiệm hiện tại).
+        Chọn khách gốc ngẫu nhiên; mỗi bước lấy một khách đã xóa làm tham chiếu, xếp khách còn lại theo R
+        tăng dần và xóa khách ở vị trí floor(y^p · |L|), y ~ U(0,1), p = 6, đến khi đủ `count`.
+        Các phần của cùng một khách (cùng vị trí, time window) có R ~ 0 nên thường bị xóa cùng nhau."""
         destroyed = state.copy()
         routed = routed_customers(destroyed)
         k = resolve_count(count, len(routed), n_total, rng, max_remove)
         if k == 0:
             return destroyed
-        route_of = np.full(data["dimension"], -1, dtype=np.int64)
-        for r, route in enumerate(destroyed.routes):
-            route_of[route] = r
+        T = np.zeros(data["dimension"])
+        for info in evaluate_schedule(data, destroyed.routes):
+            for st in info["stops"]:
+                T[st["node"]] = st["start"]
+        span = max(float(T[routed].max() - T[routed].min()), 1e-9)
         remaining = np.zeros(data["dimension"], dtype=bool)
         remaining[routed] = True
 
@@ -154,11 +163,12 @@ def create_related_removal_operator(data, max_remove=None):
         removed = [first]
         remaining[first] = False
         while len(removed) < k and remaining.any():
-            reference = removed[int(rng.integers(len(removed)))]
+            ref = removed[int(rng.integers(len(removed)))]
             cand = np.flatnonzero(remaining)
-            same = (route_of[cand] == route_of[reference]) & (route_of[reference] >= 0)
-            rel = 1.0 / (D_norm[reference, cand] + same + 0.1)
-            nxt = int(cand[np.argmax(rel)])
+            R = (phi * D_norm[ref, cand] + chi * np.abs(T[ref] - T[cand]) / span
+                 + psi * np.abs(q_norm[ref] - q_norm[cand]))
+            order = cand[np.argsort(R, kind="stable")]
+            nxt = int(order[int(rng.random() ** SHAW_P * len(order))])
             removed.append(nxt)
             remaining[nxt] = False
 

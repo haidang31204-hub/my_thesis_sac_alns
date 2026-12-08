@@ -4,10 +4,12 @@ AlnsEnv: mỗi step = đúng 1 vòng ALNS hoàn chỉnh.
     action (d, r, k) -> destroy + repair (bounded retry) -> validator
     -> SA accept/reject -> reward -> cập nhật best -> hạ nhiệt 1 lần -> s_{t+1}
 
-Reward:
-    R = scale * [ F(S_t) - F(S_{t+1})
+Reward (chuẩn hóa theo F0 = F của nghiệm giai đoạn 1, docs/dsac.md mục 2):
+    R = scale * [ (F(S_t) - F(S_{t+1})) / F0
                   + beta_best   * 1(best mới so với best CŨ)
                   - lambda_fail * 1(repair thất bại) ]
+    beta_best, lambda_fail tính theo phần của F0 (0.002 = 0,2% F0), nên cùng thang trên mọi
+    ngày dù F0 chênh nhau cả bậc (ngày 8 xe và ngày 30 xe).
 
 ActionRegistry / OperatorBridge / objective lấy từ alns.vrp (routing contract),
 nên chế độ standalone không phụ thuộc package GAT.
@@ -22,10 +24,13 @@ env.stage1_cache tạo bằng alns.vrp.twostage.build_stage1_cache).
 import numpy as np
 
 from alns.vrp.actions import ActionRegistry, OperatorBridge
-from alns.vrp.twostage import load_stage1_cache, stage1_start
-from alns.vrp.routing import evaluate_schedule, objective_parts, validate_complete, sa_accept
+from alns.vrp.twostage import (load_stage1_cache, stage1_start, cooling_rate,
+                               start_temperature)
+from alns.vrp.routing import objective_parts, validate_complete, sa_accept
 
-from sacd.state import SearchContext, StateBuilder, build_phi, build_mask
+from sacd.state import SearchContext, StateBuilder, build_phi, build_mask, classify
+
+REWARD_ID = "dF_over_F0_v1"     # đổi khi đổi công thức reward; checkpoint lưu và kiểm tra giá trị này
 
 
 class AlnsEnv:
@@ -39,7 +44,7 @@ class AlnsEnv:
         self.actions_cfg = actions_cfg
         self.objective_cfg = objective_cfg
         self.registry = ActionRegistry.from_config(actions_cfg)
-        self.state_builder = state_builder or StateBuilder()
+        self.state_builder = state_builder or StateBuilder(self.registry)
         self.sequential = sequential          # True: duyệt instance theo thứ tự (dùng cho eval)
         self._next_idx = 0
         self.rng = np.random.default_rng(seed)
@@ -47,14 +52,14 @@ class AlnsEnv:
         self.M = env_cfg["horizon"]
         self.horizon_is_terminal = env_cfg["horizon_is_terminal"]
         self.reward_cfg = env_cfg["reward"]
-        self.sa_cfg = env_cfg["sa"]
-        self.ctx = SearchContext(self.M, env_cfg["history_window"],
+        self.ctx = SearchContext(self.M, self.registry, env_cfg["history_window"],
                                  env_cfg["n_ref"], env_cfg["eps"])
         self._bridges = {}
         # cấu hình đầy đủ để chạy giai đoạn 1 (cùng contract với baseline)
         self.contract = {"actions": actions_cfg, "objective": objective_cfg, "search": search_cfg,
                          "data": data_cfg or {}}
         self._starts = {}
+        self._T0 = {}
         self._stage1_file = None
         if search_cfg is not None:
             self._stage1_file = load_stage1_cache(env_cfg.get("stage1_cache"), self.contract)
@@ -89,7 +94,10 @@ class AlnsEnv:
         self.F_cur = parts["objective"]
         self.F_best = self.F_cur
         self.F0 = self.F_cur
-        self.T = self.sa_cfg["start_ratio"] * self.F0
+        # SA giống hệt vòng lặp ALNS của baseline (D27): T0 theo Ropke (tính trên nghiệm
+        # Clarke-Wright ở giai đoạn 1, lưu trong info), làm nguội tự chỉnh theo horizon M (D24).
+        self.T = self._T0[iid]
+        self.cooling = cooling_rate(self.contract["search"]["stage2"], self.M)
         fleet = state.max_routes or len(state.routes)                    # N*
         self.ctx.reset(self.F0, self.T, data["dimension"] - 1, fleet, parts["n_vehicles"])
         self.t = 0
@@ -103,15 +111,17 @@ class AlnsEnv:
         cand, tries = self.bridge.try_action(self.cur, action, self.rng)
         failed = cand is None
         accepted = False
+        F_cand = None
         if not failed:                                   # SA chỉ chạy khi có candidate hợp lệ
             F_cand = objective_parts(self.data, cand.routes, self.objective_cfg)["objective"]
             accepted = sa_accept(F_cand - F_old, self.T, self.rng)
             if accepted:
                 self.cur, self.F_cur = cand, F_cand
+        result = classify(F_cand, F_old, best_old, accepted)
 
         eps = self.cfg["eps"]
         improved_best = self.F_cur < best_old - eps       # so với best CŨ
-        reward = (F_old - self.F_cur) \
+        reward = (F_old - self.F_cur) / max(self.F0, eps) \
             + self.reward_cfg["beta_best"] * float(improved_best) \
             - self.reward_cfg["lambda_fail"] * float(failed)
         reward *= self.reward_cfg["scale"]
@@ -119,23 +129,24 @@ class AlnsEnv:
         if improved_best:
             self.best, self.F_best = self.cur, self.F_cur
 
-        self.T *= self.sa_cfg["cooling"]                  # hạ nhiệt đúng 1 lần / vòng
+        self.T *= self.cooling                            # hạ nhiệt đúng 1 lần / vòng
         self.t += 1
 
+        d, r, k = self.registry.decode(action)
         self.ctx.update(accepted, failed, F_old, self.F_cur, self.F_best,
-                        improved_best, self.T, len(self.cur.routes))
+                        improved_best, self.T, len(self.cur.routes), result, (d, r, k))
         obs, mask, parts = self._observe()                # phi đã gồm ctx mới
 
         end = self.t >= self.M
         terminated = end and self.horizon_is_terminal
         truncated = end and not self.horizon_is_terminal
 
-        d, r, k = self.registry.decode(action)
         info = {
             "mask": mask,
             "failed": failed,
             "accepted": accepted,
             "improved_best": improved_best,
+            "result": result,
             "repair_tries": tries,
             "current": self.F_cur,
             "best": self.F_best,
@@ -178,6 +189,12 @@ class AlnsEnv:
                 raise ValueError("AlnsEnv needs search_cfg (contract 'search') to run stage 1")
             state, info = stage1_start(self.instances[iid], self.contract, seed=0,
                                        cache=self._stage1_file, instance_id=iid)
+            T0 = (info or {}).get("T0")
+            if T0 is None:      # cache cũ không lưu T0: tính lại trên nghiệm Clarke-Wright
+                from alns.vrp.initial import clarke_wright_tw
+                T0 = start_temperature(self.instances[iid], clarke_wright_tw(self.instances[iid]),
+                                       self.objective_cfg, self.contract["search"])
+            self._T0[iid] = T0
             if info and "N_star" in info and self._stage1_file is None:
                 print(f"[stage1] {iid}: N*={info['N_star']} (lb {info['lb']}), "
                       f"{info['iters_stage1']} vòng, {info['sec_stage1']} s", flush=True)
@@ -186,9 +203,10 @@ class AlnsEnv:
 
     def _observe(self):
         """s_t dựng từ incumbent đã nhận (không phải best)."""
-        schedule = evaluate_schedule(self.data, self.cur.routes)
         parts = objective_parts(self.data, self.cur.routes, self.objective_cfg)
         phi = build_phi(self.ctx)
-        obs = self.state_builder.build(self.data, self.cur, schedule, phi)
+        # schedule=None: FrozenGraphEncoder chỉ dựng lịch trình khi phải embed lại (z cache
+        # theo incumbent, docs/gat_suggest.md mục 3)
+        obs = self.state_builder.build(self.data, self.cur, None, phi)
         mask = build_mask(self.bridge, self.cur)
         return obs, mask, parts

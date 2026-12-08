@@ -1,8 +1,10 @@
 """
 FeatureNormalizer: standardize các kênh liên tục, fit CHỈ trên graph của train split.
 
+fit nhận một iterable graph và cộng dồn tổng / tổng bình phương (float64), nên không cần giữ
+mọi graph trong bộ nhớ cùng lúc.
 Sau khi transform:
-  - depot: 14 kênh liên tục đưa lại về 0 (giữ is_depot = 1)
+  - depot: các kênh liên tục đưa lại về 0 (giữ is_depot = 1)
   - self-loop: 2 kênh liên tục đưa lại về 0
   - kênh boolean không bị đổi
 """
@@ -14,6 +16,25 @@ import numpy as np
 from .schema import NODE_DIM, EDGE_DIM, NODE_CONTINUOUS, EDGE_CONTINUOUS
 
 EPS = 1e-6
+SELF_LOOP = 5        # EDGE_FEATURES "is_self_loop"
+
+
+class _Moments:
+    def __init__(self, dim):
+        self.n = 0
+        self.s = np.zeros(dim, dtype=np.float64)
+        self.ss = np.zeros(dim, dtype=np.float64)
+
+    def add(self, rows):
+        rows = rows.astype(np.float64)
+        self.n += len(rows)
+        self.s += rows.sum(0)
+        self.ss += (rows ** 2).sum(0)
+
+    def mean_std(self):
+        mean = self.s / max(self.n, 1)
+        var = np.maximum(self.ss / max(self.n, 1) - mean ** 2, 0.0)
+        return mean, np.sqrt(var)
 
 
 class FeatureNormalizer:
@@ -30,20 +51,20 @@ class FeatureNormalizer:
         if not self.standardize:
             self.fitted = True
             return self
-        node_rows, edge_rows = [], []
+        nodes, edges = _Moments(NODE_DIM), _Moments(EDGE_DIM)
         for g in train_graphs:
-            node_rows.append(g["x"][1:])                     # bỏ depot
-            N = g["n_nodes"]
-            not_self = ~np.eye(N, dtype=bool)
-            edge_rows.append(g["edge_attr"][not_self])       # bỏ self-loop
-        nodes = np.concatenate(node_rows, axis=0)
-        edges = np.concatenate(edge_rows, axis=0)
+            nodes.add(g["x"][1:])                                     # bỏ depot
+            edges.add(g["edge_attr"][g["edge_attr"][:, SELF_LOOP] == 0])  # bỏ self-loop
+        if nodes.n == 0 or edges.n == 0:
+            raise ValueError("Normalizer needs at least one training graph")
+        n_mean, n_std = nodes.mean_std()
+        e_mean, e_std = edges.mean_std()
         for c in NODE_CONTINUOUS:
-            self.node_mean[c] = nodes[:, c].mean()
-            self.node_std[c] = max(nodes[:, c].std(), EPS)
+            self.node_mean[c] = n_mean[c]
+            self.node_std[c] = max(n_std[c], EPS)
         for c in EDGE_CONTINUOUS:
-            self.edge_mean[c] = edges[:, c].mean()
-            self.edge_std[c] = max(edges[:, c].std(), EPS)
+            self.edge_mean[c] = e_mean[c]
+            self.edge_std[c] = max(e_std[c], EPS)
         self.fitted = True
         return self
 
@@ -57,12 +78,11 @@ class FeatureNormalizer:
         x[:, NODE_CONTINUOUS] = (x[:, NODE_CONTINUOUS] - self.node_mean[NODE_CONTINUOUS]) \
             / self.node_std[NODE_CONTINUOUS]
         x[0, NODE_CONTINUOUS] = 0.0
-        e[:, :, EDGE_CONTINUOUS] = (e[:, :, EDGE_CONTINUOUS] - self.edge_mean[EDGE_CONTINUOUS]) \
+        e[:, EDGE_CONTINUOUS] = (e[:, EDGE_CONTINUOUS] - self.edge_mean[EDGE_CONTINUOUS]) \
             / self.edge_std[EDGE_CONTINUOUS]
-        eye = np.eye(g["n_nodes"], dtype=bool)
-        for c in EDGE_CONTINUOUS:
-            e[eye, c] = 0.0
-        return {"x": x, "edge_attr": e, "n_nodes": g["n_nodes"]}
+        loop = e[:, SELF_LOOP] > 0
+        e[np.ix_(loop, EDGE_CONTINUOUS)] = 0.0
+        return dict(g, x=x, edge_attr=e)
 
     def to_dict(self):
         return {

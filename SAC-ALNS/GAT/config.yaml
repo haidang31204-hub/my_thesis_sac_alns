@@ -9,14 +9,14 @@ collect:
   steps_per_instance: 200     # số vòng ALNS trên trajectory của mỗi instance
   record_every: 5             # cứ 5 vòng lấy 1 incumbent làm state
   probes_per_state: 6         # số action thử (trên bản sao) cho mỗi state
-  sa_start_ratio: 0.05        # T0 = ratio * F(S0)
-  sa_cooling: 0.98
+  # SA: giống baseline / DSAC (D27): T0 Ropke từ giai đoạn 1, làm nguội auto theo search.stage2 của contract
   seed: 0
   stage1_cache: data/stage1_cache.pkl   # nghiệm giai đoạn 1 tính sẵn; không có thì tính khi thu
 
 # ---------- Graph schema ----------
 graph:
-  schema_id: routing_graph_v1_proposed
+  schema_id: routing_graph_v2_sparse
+  knn_k: 16                   # mỗi node nhận cạnh từ 16 node gần nhất (km); + depot, cùng khách/site, cung route
   L_ref: 30.0                 # thang khoảng cách, km (dữ liệu thật HCM; dữ liệu sinh [0,1] dùng 1.0)
   H_ref: 1440.0               # thang thời gian, phút (null = độ dài cửa sổ depot)
 
@@ -25,8 +25,8 @@ normalizer:
 
 # ---------- Encoder ----------
 encoder:
-  node_dim: 15
-  edge_dim: 6
+  node_dim: 20                # = len(GAT/schema.py NODE_FEATURES)
+  edge_dim: 9                 # = len(EDGE_FEATURES)
   hidden_dim: 64
   num_layers: 2
   heads: 4
@@ -38,11 +38,11 @@ heads:
 
 # ---------- Pretrain ----------
 pretrain:
-  checkpoint_dir: GAT/checkpoints/gat_v1
+  checkpoint_dir: GAT/checkpoints/gat_v2   # schema v2 (graph thưa); gat_v1 cũ không nạp được
   epochs: 30
-  batch_size: 32
+  max_nodes_per_batch: 6000   # gom state vào batch tới khi tổng số node vượt ngưỡng (thay batch_size)
   lr: 0.001
   weight_decay: 0.0
-  lambda_delta: 1.0
+  lambda_delta: 1.0           # nhãn delta tương đối (F(S_t) - F(S')) / F(S_t), chia thêm c_delta
   device: cpu
   seed: 0

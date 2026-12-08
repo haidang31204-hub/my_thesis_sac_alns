@@ -1,10 +1,14 @@
 """
 Pretrain GAT bằng auxiliary task (Giai đoạn A).
 
-    loss = BCE(feasible) + lambda * Huber(delta / c_delta)   (delta chỉ trên record feasible)
+    loss = BCE(feasible) + lambda * Huber(delta_rel / c_delta)   (delta chỉ trên record feasible)
+    delta_rel = (F(S_t) - F(S')) / F(S_t)   (nhãn tương đối, docs/gat_suggest.md mục 2)
 
+Mỗi mẫu là một state cùng mọi action đã thử trên nó; batch gom theo tổng số node
+(pretrain.max_nodes_per_batch), graph thưa (schema v2) nên bộ nhớ O(ΣE).
 Chọn checkpoint theo validation loss. Optimizer sở hữu encoder + heads;
-DSAC không tham gia giai đoạn này.
+DSAC không tham gia giai đoạn này. Sau khi chọn checkpoint, tính mean / std của z trên state train
+(z_normalizer.json) để FrozenGraphEncoder chuẩn hóa z cho DSAC.
 
 Chạy (từ thư mục SAC-ALNS, sau khi đã chạy GAT.collect):
     python -m GAT.pretrain --config GAT/config.yaml
@@ -21,7 +25,8 @@ from torch.utils.data import DataLoader
 
 from alns.vrp.actions import ActionRegistry
 from alns.vrp.contract import load_config
-from .dataset import GraphRecordDataset, collate_graphs
+from alns.vrp.outputs import contract_id
+from .dataset import GraphRecordDataset, NodeBudgetSampler, collate_graphs, to_device
 from .graph_builder import GraphBuilder
 from .heads import AuxHeads, pretrain_loss
 from .model import RoutingGATEncoder
@@ -30,8 +35,8 @@ from .checkpoint import save_checkpoint
 
 
 def delta_scale(records):
-    """c_delta = trung bình |delta| của record feasible trên train (cố định sau đó)."""
-    d = np.array([abs(r["delta"]) for r in records if r["feasible"] == 1])
+    """c_delta = trung bình |delta_rel| của record feasible trên train (cố định sau đó)."""
+    d = np.array([abs(r["delta_rel"]) for r in records if r["feasible"] == 1])
     if len(d) == 0:
         return 1.0
     return float(max(d.mean(), 1e-6))
@@ -46,15 +51,11 @@ def run_epoch(encoder, heads, loader, c_delta, lam, device, optim=None):
     correct, n_feas_rows, abs_err = 0, 0, 0.0
     with torch.set_grad_enabled(training):
         for batch in loader:
-            x = batch["x"].to(device)
-            e = batch["edge_attr"].to(device)
-            m = batch["node_mask"].to(device)
-            a = batch["action_id"].to(device)
-            y = batch["feasible"].to(device)
-            d = batch["delta"].to(device)
+            b = to_device(batch, device)
+            a, y, d = b["action_id"], b["feasible"], b["delta"]
 
-            z = encoder(x, e, m)
-            logits, pred = heads(z, a)
+            z = encoder(b["x"], b["edge_index"], b["edge_attr"], b["batch"], b["depot"])
+            logits, pred = heads(z[b["rec_graph"]], a)
             loss, feas_loss, reg_loss = pretrain_loss(logits, pred, y, d, c_delta, lam)
 
             if training:
@@ -85,14 +86,27 @@ def baseline_metrics(train_records, records, c_delta):
     """Bộ dự đoán hằng số để biết task có thông tin hay không."""
     p = np.mean([r["feasible"] for r in train_records])
     y = np.array([r["feasible"] for r in records])
-    feas_d = np.array([r["delta"] for r in train_records if r["feasible"] == 1])
+    feas_d = np.array([r["delta_rel"] for r in train_records if r["feasible"] == 1])
     mean_d = feas_d.mean() if len(feas_d) else 0.0
-    val_d = np.array([r["delta"] for r in records if r["feasible"] == 1])
+    val_d = np.array([r["delta_rel"] for r in records if r["feasible"] == 1])
     return {
         "constant_feas_accuracy": float(np.mean(y == (p > 0.5))) if len(y) else float("nan"),
         "constant_delta_mae": float(np.abs(val_d - mean_d).mean()) if len(val_d) else float("nan"),
         "train_feasible_rate": float(p),
     }
+
+
+@torch.no_grad()
+def z_statistics(encoder, loader, device):
+    """mean / std của z (encoder eval) trên các state train, để chuẩn hóa z cho DSAC."""
+    encoder.eval()
+    zs = []
+    for batch in loader:
+        b = to_device(batch, device)
+        zs.append(encoder(b["x"], b["edge_index"], b["edge_attr"], b["batch"], b["depot"]).cpu())
+    z = torch.cat(zs).numpy().astype(np.float64)
+    return {"mean": z.mean(0).tolist(), "std": np.maximum(z.std(0), 1e-6).tolist(),
+            "n_states": int(len(z))}
 
 
 def pretrain(cfg):
@@ -108,8 +122,14 @@ def pretrain(cfg):
     current = ActionRegistry.from_config(cfg["actions"])
     if registry.registry_id() != current.registry_id():
         raise ValueError("Collected data uses a different action registry than config")
+    contract = contract_id(cfg)
+    if collected["meta"].get("contract_id") != contract:
+        raise ValueError(f"Collected data contract '{collected['meta'].get('contract_id')}' differs "
+                         f"from config '{contract}'; run GAT.collect again")
 
-    builder = GraphBuilder(cfg["graph"]["L_ref"], cfg["graph"]["H_ref"])
+    graph_cfg = dict(cfg["graph"], overtime_after=cfg["objective"].get("overtime_after", 480.0))
+    builder = GraphBuilder(graph_cfg["L_ref"], graph_cfg["H_ref"], graph_cfg["knn_k"],
+                           graph_cfg["overtime_after"])
     train_set = GraphRecordDataset(collected, "train", builder)
     val_set = GraphRecordDataset(collected, "val", builder)
     if len(train_set) == 0 or len(val_set) == 0:
@@ -119,16 +139,18 @@ def pretrain(cfg):
     normalizer = FeatureNormalizer(cfg["normalizer"]["standardize"]).fit(train_set.raw_graphs())
     train_set.normalizer = normalizer
     val_set.normalizer = normalizer
-    c_delta = delta_scale(train_set.records)
+    train_rows, val_rows = train_set.flat_records(), val_set.flat_records()
+    c_delta = delta_scale(train_rows)
 
-    print(f"train records={len(train_set)} val records={len(val_set)} "
-          f"actions={registry.num_actions} c_delta={c_delta:.4f}")
-    print("baseline (val):", baseline_metrics(train_set.records, val_set.records, c_delta))
+    print(f"train states={len(train_set)} records={len(train_rows)} | val states={len(val_set)} "
+          f"records={len(val_rows)} | actions={registry.num_actions} c_delta={c_delta:.5f}")
+    print("baseline (val):", baseline_metrics(train_rows, val_rows, c_delta))
 
-    train_loader = DataLoader(train_set, batch_size=pcfg["batch_size"], shuffle=True,
-                              collate_fn=collate_graphs)
-    val_loader = DataLoader(val_set, batch_size=pcfg["batch_size"], shuffle=False,
-                            collate_fn=collate_graphs)
+    budget = pcfg["max_nodes_per_batch"]
+    train_loader = DataLoader(train_set, collate_fn=collate_graphs, batch_sampler=NodeBudgetSampler(
+        [train_set.n_nodes(i) for i in range(len(train_set))], budget, True, pcfg["seed"]))
+    val_loader = DataLoader(val_set, collate_fn=collate_graphs, batch_sampler=NodeBudgetSampler(
+        [val_set.n_nodes(i) for i in range(len(val_set))], budget, False))
 
     enc_cfg = dict(cfg["encoder"])
     encoder = RoutingGATEncoder(**enc_cfg).to(device)
@@ -154,13 +176,15 @@ def pretrain(cfg):
         "selection_rule": "min validation total loss",
         "best_epoch": best_epoch,
         "best_val_loss": best_val,
-        "baseline_val": baseline_metrics(train_set.records, val_set.records, c_delta),
+        "baseline_val": baseline_metrics(train_rows, val_rows, c_delta),
+        "delta_target": "relative",
         "history": history,
     }
+    z_norm = z_statistics(encoder, train_loader, device)
     manifest = save_checkpoint(
-        pcfg["checkpoint_dir"], encoder, enc_cfg, cfg["graph"], normalizer, c_delta,
+        pcfg["checkpoint_dir"], encoder, enc_cfg, graph_cfg, normalizer, c_delta,
         registry, collected["meta"]["objective"], collected["meta"]["split"], metrics,
-        extra={"data_file": os.path.abspath(cfg["collect"]["output"]),
+        contract, z_norm, extra={"data_file": os.path.abspath(cfg["collect"]["output"]),
                "instance_source": collected["meta"]["instance_source"],
                "seed": pcfg["seed"]})
     print(f"Saved checkpoint (epoch {best_epoch}) -> {pcfg['checkpoint_dir']}")

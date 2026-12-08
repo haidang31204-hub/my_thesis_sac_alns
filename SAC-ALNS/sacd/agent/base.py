@@ -211,6 +211,8 @@ class BaseAgent(ABC):
             w.add_scalar('stats/mean_Q1', mean_q1, s)
             w.add_scalar('stats/mean_Q2', mean_q2, s)
             w.add_scalar('stats/entropy', entropies.detach().mean().item(), s)
+            # entropy / log|A|: 1 = chọn đều mọi action; so trực tiếp với target_entropy_ratio
+            w.add_scalar('stats/entropy_ratio', entropies.detach().mean().item() / np.log(self.env.num_actions), s)
 
     def evaluate(self):
         """Greedy trên instance validation (cố định, theo thứ tự)."""

@@ -27,16 +27,17 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
   - `alns/vrp/` — logic routing dùng chung:
     - `routing.py`: schedule (giờ xuất phát D4), `validate_complete`, `objective` / `objective_parts` (F, F1), SPLIT, `sa_accept`.
     - `twostage.py`: giai đoạn 1 giảm xe (`reduce_vehicles`, `stage1_start`), giai đoạn 2, baseline roulette, cache giai đoạn 1.
-    - `actions.py`: `ActionRegistry` (90 action), `OperatorBridge.try_action`.
+    - `actions.py`: `ActionRegistry` (72 action, D30), `OperatorBridge.try_action`.
     - `destroyopt.py` (6 destroy, xóa đúng `count` lần ghé), `repairopt.py` (3 repair, chi phí chèn D21), `fastinsert.py` (kiểm tra chèn O(1)).
     - `real_instances.py` (thư viện HCM, pool, chia phần D20), `instances.py` (nạp instance, split), `contract.py` (đọc contract), `initial.py` (Clarke–Wright).
-  - `GAT/` — thu dữ liệu, pretrain, checkpoint, `FrozenGraphEncoder`. `GAT/routing.py`, `operators.py`, `instances.py` chỉ re-export từ `alns.vrp`.
-  - `sacd/` — DSAC: `env.py` (1 step = 1 vòng ALNS giai đoạn 2), `state.py` (phi 12 chiều, mask), `model.py`, `memory/`, `agent/`.
+    - `outputs.py` (ghi kết quả mỗi đợt vào `results/<ngày-giờ>_<tên>/`), `verify.py` (kiểm tra độc lập, cột `valid`).
+  - `GAT/` — thu dữ liệu, pretrain, checkpoint, `FrozenGraphEncoder`.
+  - `sacd/` — DSAC: `env.py` (1 step = 1 vòng ALNS giai đoạn 2, cùng SA với baseline), `state.py` (phi 12 chiều, mask), `model.py`, `memory/`, `agent/`, `selector.py` + `evaluate.py` (đánh giá DSAC trong cùng vòng lặp `twostage.lns`, D27).
   - `train.py` — `--mode standalone | frozen_gat`.
   - `config/alns_contract.yaml` — routing contract: `data`, `actions`, `objective`, `search`.
     `config/sacd.yaml` và `GAT/config.yaml` trỏ tới bằng khóa `contract`; **không khai báo lại** các khối này (loader báo lỗi).
   - `tests/` — `check_twostage.py`, `check_fastinsert.py` (kiểm tra độc lập), `bench_alns.py`.
-  - `results/baseline_real.csv` — baseline 8 ngày thật.
+  - `results/<ngày-giờ>_<tên>/` — mỗi đợt chạy một thư mục (`docs/alns.md` mục 9.5). `plot_results.py` vẽ chart.
   - `data/` (gitignore) — `pool.json` tự sinh lần đầu (300 train + 40 val, 8 ngày thật chỉ ở test), `stage1_cache.pkl`.
 - `docs/` — spec, roadmap, changelog. `docs/archive/` là bản cũ: chỉ đọc.
 - `Data/` — dữ liệu thật (Excel, `Transcational Data/Library`). Không sửa file gốc.
@@ -50,9 +51,12 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
 - Máy: Windows; shell mặc định PowerShell. Đường dẫn repo có dấu tiếng Việt (`Tài liệu`) và khoảng trắng: luôn đặt trong nháy kép.
 
 ## Lệnh (từ `SAC-ALNS/`)
-- Baseline 8 ngày thật: `python -m alns.vrp.twostage --out results/baseline_real.csv` (thêm `--days 25.09.2026 --seeds 3`)
+- Baseline 8 ngày thật: `python -m alns.vrp.twostage --seeds 5 --name baseline` → `results/<ngày-giờ>_baseline/`
+- Đánh giá DSAC cùng vòng lặp: `python -m sacd.evaluate --mode standalone --checkpoint logs/<...>/model/best --seeds 5`
+- Vẽ / so sánh: `python plot_results.py --run_dir results/<baseline> results/<dsac>` (thêm `--days 25.09.2026 --seeds 3`)
 - Kiểm tra độc lập: `python -m tests.check_twostage --days 19.09.2026 25.09.2026`, `python -m tests.check_fastinsert`
 - Tạo lại pool: `python -m alns.vrp.real_instances --data "../Data/Transcational Data" --out data/pool.json`
+  (đọc `data.pool_fit_days` từ contract, D31; pool sinh với `fit_days` khác bị loader từ chối)
 - Tính sẵn giai đoạn 1 cho pool (nên làm trước train/collect): `python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl`
 - Thu dữ liệu GAT: `python -m GAT.collect --config GAT/config.yaml`
 - Pretrain GAT: `python -m GAT.pretrain --config GAT/config.yaml` → `GAT/checkpoints/gat_v1`
@@ -70,7 +74,7 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
   Time window (giả định theo loại khách, D18): NPP/công ty T2–T6 08:00–17:00, T7 08:00–12:00, CN nghỉ;
   bán lẻ 21:00–06:00. Tốc độ: 50 km/h tới bán lẻ (đêm), 30 km/h tới NPP/công ty (ngày); chặng về theo khách vừa giao.
   Mỗi xe xuất phát vừa kịp tới khách đầu đúng giờ mở (D4). Thời gian tính bằng phút từ 00:00, > 1440 là hôm sau.
-- **Action:** 90 = 6 destroy × 3 repair × 5 degree [0.1–0.5] theo node.
+- **Action:** 72 = 6 destroy × 3 repair × 4 degree [0.1–0.4] theo node (D30 bỏ 0.5, `docs/improve.md` mục 1).
   `action_id = (d * |R| + r) * |K| + k`; registry ở `config/alns_contract.yaml` → `actions`; **không đổi thứ tự**.
   `count = min(n, max(1, ⌈ρn⌉), 100)` lần ghé (D19). Repair giai đoạn 2 không được vượt N\* (thất bại → `try_action` trả `None`).
 - **Objective (hai giai đoạn, Ropke & Pisinger 2006):** ưu tiên ít xe → ít tách → km/overtime.
@@ -82,8 +86,10 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
 - **Một step DSAC:** destroy + repair trên BẢN SAO → `validate_complete` → SA (chỉ khi hợp lệ) →
   reward (best so với best CŨ) → hạ nhiệt đúng 1 lần → state từ incumbent.
 - **Phụ thuộc một chiều:** `GAT/` và `sacd/` import từ `alns/`; `alns/` không import GAT/sacd; chế độ standalone không import GAT.
-- **Graph schema** `routing_graph_v1_proposed`: 15 node feature, 6 edge feature, `edge_attr[i, j]` = cạnh j → i,
-  depot index 0 (`GAT/schema.py`). Node = phần (sau D20).
+- **Graph schema** `routing_graph_v2_sparse` (v1.19): 20 node feature, 9 edge feature, graph thưa
+  `edge_index [2, E]` (gửi j, nhận i) + `edge_attr [E, 9]`; cạnh = self-loop, k-NN 16 (km), depot ↔ khách, cùng khách,
+  cùng site, cung route; depot index 0 (`GAT/schema.py`). Node = phần (sau D20). Checkpoint GAT so `contract_id`;
+  z được chuẩn hóa theo state train và cache theo incumbent (`FrozenGraphEncoder`).
 - **GAT frozen:** không gradient, luôn eval, không nằm trong optimizer SAC (`assert_encoder_excluded`).
 - Đổi registry / objective / schema / split ⇒ collect lại, pretrain lại, train DSAC lại; loader từ chối checkpoint cũ.
 
@@ -96,7 +102,8 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
 - Còn mở (hỏi người dùng trước khi quyết):
   - `R_max` (contract `repair_max_tries: 1`, lộ trình đề xuất 3); chốt c_d / c_ot khi viết báo cáo (độ nhạy c_ot ∈ {0.1, 0.5, 1.0}).
   - Mục U12–U18 trong `docs/MODEL_CHANGELOG_FULL_2026-12-02_v1.0.md` (U11 portfolio đã chốt 90 action).
-  - Rò rỉ nhẹ: bộ sinh pool ước lượng phân phối từ chính 8 ngày test (`report.md` mục 4).
+  - ~~Rò rỉ bộ sinh pool~~: đã tách ngày (D31, `data.pool_fit_days`): ước lượng từ 17, 18, 21, 22, 24/09; test giữ ngoài
+    19, 23, 25/09; báo kết quả DSAC/GAT tách hai nhóm theo cột `held_out`.
 - **Hard cap thời lượng tuyến 720 phút (D23, `data.max_route_duration`, docs/alns.md v1.9)** đã áp ngày 07/12 để bỏ
   tuyến ~20 giờ ngày T2/T4. Hệ quả: 21/09 cần 26 xe (trước 15), 23/09 ~33 (trước 24), ngày thường +0–1 xe (mục 3.8).
   Bảng baseline mục 3.7 / `results/baseline_real.csv` là bản TRƯỚC cap, phải chạy lại.
@@ -110,3 +117,5 @@ Ngôn ngữ trao đổi: tiếng Việt; code, tên biến, commit message: ti�
 - Không sửa `docs/archive/`, `Data/` (file gốc), mã PPO legacy trừ khi được yêu cầu.
 - Không tự kết luận về chất lượng mô hình nếu không có số liệu đã lưu trong `logs/` hoặc `results/`.
 - Khi báo số liệu: báo riêng từng thành phần (số xe, số lần tách, km, phút overtime), không chỉ F.
+
+- Việc cho phần kết quả / báo cáo: `docs/Todolistreport.md`. Điều kiện để kết quả ALNS làm mốc đối chiếu: `docs/alns.md` mục 9.8.

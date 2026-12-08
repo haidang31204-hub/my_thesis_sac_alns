@@ -34,15 +34,22 @@ Luôn chạy từ thư mục `SAC-ALNS`. Dữ liệu mặc định là thư vi�
 
 **Baseline roulette ALNS trên 8 ngày thật**
 ```bash
-python -m alns.vrp.twostage --seeds 5 --out results/baseline_real.csv   # --days 25.09.2026 để chạy một ngày
+python -m alns.vrp.twostage --seeds 5 --name baseline                   # --days 25.09.2026 để chạy một ngày
 python -m tests.check_twostage --days 19.09.2026 25.09.2026             # kiểm tra độc lập nghiệm
-python plot_results.py --summary results/baseline_real.csv              # vẽ thử chart vào results/figures/
+python plot_results.py --run_dir results/<ngày-giờ>_baseline            # vẽ chart vào <thư mục>/figures/
 ```
-Giai đoạn 1 chạy một lần mỗi ngày (seed 0) và lưu `data/stage1_cache.pkl`; các seed chỉ khác nhau ở giai đoạn 2. Đầu ra (`../docs/alns.md` mục 9.5):
-- `results/baseline_real.csv`: mỗi lần chạy (ngày × seed) một dòng;
-- `results/baseline_real_routes.csv`: mỗi tuyến một dòng (tải, km, giờ xuất phát / về, thời lượng, chờ / chạy / phục vụ, overtime);
-- `results/baseline_real_stops.csv`: mỗi lần ghé một dòng (giờ đến, time window, tọa độ) cho bản đồ và Gantt;
-- `results/runs/<ngày>_roulette_seed<k>.json`: đường hội tụ, thống kê từng operator, tuyến cuối.
+Giai đoạn 1 chạy một lần mỗi ngày (seed 0) và lưu `data/stage1_cache.pkl`; các seed chỉ khác nhau ở giai đoạn 2. Mỗi đợt chạy ghi vào **một thư mục riêng** `results/<ngày-giờ>_<tên>/` (`../docs/alns.md` mục 9.5):
+- `summary.csv`: mỗi lần chạy (ngày × seed) một dòng, có `F_stage1`, `improvement_pct`, `valid` (kiểm tra độc lập), `git_commit`;
+- `routes.csv`: mỗi tuyến một dòng (tải, km, giờ xuất phát / về, thời lượng, chờ / chạy / phục vụ, overtime);
+- `stops.csv`: mỗi lần ghé một dòng (giờ đến, time window, tọa độ) cho bản đồ và Gantt;
+- `runs/<ngày>_<method>_seed<k>.json`: đường hội tụ, thống kê từng operator, tuyến cuối;
+- `config.yaml`, `environment.json`: cấu hình đầy đủ, git commit, máy, lệnh chạy.
+
+**Đánh giá DSAC trong cùng vòng lặp với baseline** (chỉ khác bộ chọn operator, D27)
+```bash
+python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best --seeds 5
+python plot_results.py --run_dir results/<baseline> results/<dsac> --out results/figures_so_sanh
+```
 
 **Tính sẵn giai đoạn 1 cho cả pool (nên làm trước khi train / thu dữ liệu GAT)**
 ```bash
@@ -58,8 +65,8 @@ python train.py --mode standalone --seed 0
 **Chế độ frozen_gat**
 ```bash
 python -m GAT.collect  --config GAT/config.yaml     # thu dữ liệu pretrain
-python -m GAT.pretrain --config GAT/config.yaml     # -> GAT/checkpoints/gat_v1
-python train.py --mode frozen_gat --gat_checkpoint GAT/checkpoints/gat_v1 --seed 0
+python -m GAT.pretrain --config GAT/config.yaml     # -> GAT/checkpoints/gat_v2
+python train.py --mode frozen_gat --gat_checkpoint GAT/checkpoints/gat_v2 --seed 0
 ```
 
 Các tham số khác:
@@ -111,7 +118,7 @@ SAC-ALNS/
 │   └── vrp/
 │       ├── routing.py       # schedule (xuất phát D4), validate_complete, F / F1, SPLIT, sa_accept
 │       ├── twostage.py      # giai đoạn 1 (giảm xe) + giai đoạn 2, baseline roulette, cache giai đoạn 1
-│       ├── actions.py       # ActionRegistry (90 action) + OperatorBridge.try_action
+│       ├── actions.py       # ActionRegistry (72 action, D30) + OperatorBridge.try_action
 │       ├── destroyopt.py    # 6 destroy, xóa đúng count lần ghé
 │       ├── repairopt.py     # 3 repair, chi phí chèn Δkm + c_ot·ΔOT + c_s·ΔSPLIT
 │       ├── fastinsert.py    # kiểm tra chèn O(1), vector hóa
@@ -132,7 +139,7 @@ SAC-ALNS/
 
 ## 6. Giới hạn hiện tại
 
-- Dữ liệu GAT và checkpoint DSAC làm trước 07/12/2026 không dùng được nữa (registry 90 action, objective `v17_...`); loader từ chối.
+- Dữ liệu GAT và checkpoint DSAC làm trước 08/12/2026 không dùng được nữa (registry đổi 90 → 72 action theo D30, φ đổi); loader từ chối. Cache giai đoạn 1 cũ cũng bị bỏ qua (khóa có registry).
 - Tuyến tối đa 720 phút (D23, `data.max_route_duration`). Ngày T2/T4 vì vậy cần nhiều xe hơn cận dưới theo m³ (`../docs/alns.md` mục 3.8).
 - Một vòng ALNS: ~18 ms (152 lần ghé) tới ~45 ms (637 lần ghé) trên máy cloud 2 nhân.
 - `shared_sacd.py` (bản Atari) đã bị bỏ.

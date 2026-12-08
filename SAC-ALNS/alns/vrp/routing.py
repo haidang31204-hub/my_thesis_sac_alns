@@ -1,6 +1,6 @@
 """
 Routing contract của ALNS: schedule, validator hoàn chỉnh, objective F, SA accept.
-Quy ước theo docs/alns.md v1.7 (D4, D6, D7, D11, D12, D16, D17).
+Quy ước theo docs/alns.md (D4, D6, D7, D11, D12, D16, D17).
 
 Dữ liệu `data` là dict giống vrptwgenerator / PPO-ALNS:
     dimension, capacity, num_vehicles, demand, time_windows, service_times,
@@ -18,8 +18,12 @@ Thời gian (D4, D6):
     Giờ xuất phát muộn hơn không đổi tính khả thi (xe vẫn chờ ở khách đầu),
     nên fastinsert / is_time_feasible (xuất phát tại mở cửa depot) vẫn đúng.
     Thời gian phục vụ (D15) = data["service_fixed"] (15 phút, đầu mỗi lần ghé) + service_times[c]
-    (2 phút/m³). Các phần LIỀN KỀ của cùng một khách trên một xe là một lần ghé: chỉ tính 15 phút
-    một lần. Cùng quy tắc trong fastinsert và repairopt.is_time_feasible (service_eff).
+    (2 phút/m³). Một LẦN GHÉ = các stop liền kề trên một xe có cùng site (D28): site = point_id
+    (cùng địa chỉ giao) khi data["site_key"] == "point_id", ngược lại site = customer_key (D20).
+    Chỉ tính 15 phút một lần cho mỗi lần ghé. Cùng quy tắc trong fastinsert và
+    repairopt.is_time_feasible (service_eff).
+    Ràng buộc cứng D28: các stop cùng site trên một xe phải LIỀN NHAU (một lần ghé), xem
+    sites_contiguous; SPLIT vẫn đếm theo customer_key.
 
 Objective (D11, D12, D16, D17):
     giai đoạn 2:  F  = c_s·SPLIT + c_d·km + c_ot·OT          (số xe khóa ở N*)
@@ -41,7 +45,7 @@ def evaluate_schedule(data, routes):
     service = data["service_times"]
     demand = data["demand"]
     depot_open = float(tw[0][0])
-    group = split_groups(data)
+    group = site_groups(data)
     fixed = float(data.get("service_fixed", 0.0))
 
     result = []
@@ -68,7 +72,7 @@ def evaluate_schedule(data, routes):
                 "waiting": float(start - arrival),
                 "prefix_load": float(load),
             })
-            # 15 phút cố định chỉ ở đầu mỗi lần ghé (phần liền kề của cùng khách = một lần ghé)
+            # 15 phút cố định chỉ ở đầu mỗi lần ghé (stop liền kề cùng site = một lần ghé, D28)
             same = prev != 0 and group[c] >= 0 and group[c] == group[prev]
             t = start + service[c] + (0.0 if same else fixed)
             prev = c
@@ -87,7 +91,7 @@ def evaluate_schedule(data, routes):
 
 
 def service_eff(data, group, prev, c):
-    """Thời gian phục vụ thực của lần ghé c ngay sau prev (xem docstring đầu file)."""
+    """Thời gian phục vụ thực của stop c ngay sau prev; group = site_groups(data) (docstring đầu file)."""
     same = prev != 0 and group[c] >= 0 and group[c] == group[prev]
     return data["service_times"][c] + (0.0 if same else data.get("service_fixed", 0.0))
 
@@ -110,6 +114,42 @@ def split_groups(data):
             group[i] = ids.setdefault(k, len(ids))
     data["_split_group"] = group
     return group
+
+
+def site_groups(data):
+    """Mảng site[i] của node i (-1 cho depot), D28. data["site_key"] == "point_id": các node cùng
+    point_id (cùng địa chỉ giao, kể cả khác customer_key) là một site; ngược lại site = customer_key.
+    Mỗi site chứa trọn các phần của một khách (cùng customer_key luôn cùng point_id).
+    Lưu trong data["_site_group"]."""
+    site = data.get("_site_group")
+    if site is not None:
+        return site
+    group = split_groups(data)
+    if data.get("site_key") == "point_id" and data.get("point_id") is not None:
+        pid = np.asarray(data["point_id"])
+        site = np.full(data["dimension"], -1, dtype=np.int64)
+        ids = {}
+        for i in range(1, data["dimension"]):
+            site[i] = ids.setdefault(int(pid[i]), len(ids))
+    else:
+        site = group.copy()
+    data["_site_group"] = site
+    return site
+
+
+def sites_contiguous(route, site):
+    """True nếu mọi site trên route xuất hiện thành một khối liền nhau (D28)."""
+    done = set()
+    prev = -1
+    for c in route:
+        s = int(site[c])
+        if s != prev:
+            if s >= 0 and s in done:
+                return False
+            if prev >= 0:
+                done.add(prev)
+            prev = s
+    return True
 
 
 def count_splits(data, routes):
@@ -144,6 +184,10 @@ def validate_complete(data, state, max_vehicles=None, allow_bank=False):
 
     if max_vehicles is not None and len(state.routes) > max_vehicles:
         return False, "fleet_exceeded"
+
+    site = site_groups(data)
+    if any(not sites_contiguous(route, site) for route in state.routes):
+        return False, "site_not_contiguous"
 
     tw = data["time_windows"]
     for info in evaluate_schedule(data, state.routes):

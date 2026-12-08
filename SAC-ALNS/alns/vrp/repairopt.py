@@ -1,7 +1,7 @@
 import numpy as np
 
 from .fastinsert import InsertionIndex, best_insert_fast
-from .routing import service_eff, split_groups
+from .routing import service_eff, site_groups, split_groups
 
 
 def is_time_feasible(route, data):
@@ -10,7 +10,7 @@ def is_time_feasible(route, data):
     prev_node = 0
     travel_times = data["travel_times"]
     time_windows = data["time_windows"]
-    group = split_groups(data)
+    group = site_groups(data)
 
     for node in route:
         # Add travel time

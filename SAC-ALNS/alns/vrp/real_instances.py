@@ -25,6 +25,7 @@ Dùng nhanh:
     lib.write_pool("data/pool.json", n_train=300, n_val=40, seed=0)
     inst = lib.load_pool("data/pool.json")              # {instance_id: data}
 """
+import datetime
 import glob
 import json
 import math
@@ -37,8 +38,11 @@ import pandas as pd
 THU = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 CAP = 16.0
 
-# Kịch bản sinh, lấy từ 8 ngày thật (tong_hop_instances.csv):
+# Kịch bản sinh. Bảng dưới là bản CŨ, ước lượng tay từ cả 8 ngày thật (kể cả ngày test):
 #   T2/T4: 423–457 bán lẻ + 22–36 NPP;  ngày khác: 5–29 bán lẻ + 16–35 NPP.
+# Từ D31 (data.pool_fit_days), khoảng số khách của "song_ban_le" và "ngay_thuong" tính lại CHỈ từ các
+# ngày fit (Library._fit_scenarios); "vua" là cỡ trung gian cho curriculum, không lấy từ dữ liệu.
+SCENARIO_MARGIN = 0.25       # khoảng = [0,75·min, 1,25·max] số khách của các ngày fit cùng nhóm thứ
 SCENARIOS = {
     "song_ban_le": {"weekdays": [0, 2], "n_retail": (380, 480), "n_npp": (20, 40)},
     "ngay_thuong": {"weekdays": [1, 3, 4, 5], "n_retail": (5, 35), "n_npp": (15, 40)},
@@ -49,8 +53,11 @@ SCENARIOS = {
 
 class Library:
 
-    def __init__(self, data_root, matrix="osrm"):
+    def __init__(self, data_root, matrix="osrm", fit_days=None):
+        """fit_days (D31): danh sách ngày "dd.mm.yyyy" dùng để ước lượng bộ sinh (nhu cầu, tần suất
+        khách, quy mô kịch bản). None = dùng cả 8 ngày (cách cũ, rò rỉ sang tập test)."""
         self.root = data_root
+        self.fit_days = sorted(fit_days) if fit_days else None
         L = os.path.join(data_root, "Library")
         self.inst_dir = os.path.join(data_root, "Instances")
         self.cfg = json.load(open(os.path.join(L, "time_window_config.json"), encoding="utf-8"))
@@ -99,16 +106,33 @@ class Library:
         sp = self.cfg["thoi_gian_chay"]
         self.v_night, self.v_day = sp["km_h_ban_dem"], sp["km_h_ban_ngay"]
         self._fit_demand()
+        self.scenarios = self._fit_scenarios()
 
     # ------------------------------------------------------------ demand
+    def _day_files(self):
+        """customers_<ngày>.csv của các ngày fit (D31); fit_days = None: cả 8 ngày."""
+        out = []
+        for f in sorted(glob.glob(os.path.join(self.inst_dir, "customers_*.csv"))):
+            day = os.path.basename(f)[len("customers_"):-len(".csv")]
+            if self.fit_days is None or day in self.fit_days:
+                out.append((day, f))
+        if self.fit_days is not None:
+            missing = set(self.fit_days) - {d for d, _ in out}
+            if missing:
+                raise ValueError(f"pool_fit_days có ngày không tồn tại: {sorted(missing)}")
+        return out
+
     def _fit_demand(self):
-        """Phân phối nhu cầu thực nghiệm theo customer_key (gộp các phần đã chia) từ 8 ngày thật.
+        """Phân phối nhu cầu thực nghiệm theo customer_key (gộp các phần đã chia) từ các ngày fit.
         Giữ lịch sử từng khách để sinh nhu cầu sát với khách đó; khách chưa xuất hiện -> lấy theo loại."""
         rows = []
-        for f in sorted(glob.glob(os.path.join(self.inst_dir, "customers_*.csv"))):
+        self.day_counts = {}
+        for day, f in self._day_files():
             c = pd.read_csv(f, dtype={"customer_key": str})
             g = c.groupby(["customer_key", "loai_khach"]).demand_m3.sum().reset_index()
             rows.append(g)
+            wd = datetime.datetime.strptime(day, "%d.%m.%Y").weekday()
+            self.day_counts[day] = (wd, int((g.loai_khach == "Bán lẻ").sum()), int((g.loai_khach != "Bán lẻ").sum()))
         d = pd.concat(rows) if rows else pd.DataFrame(columns=["customer_key", "loai_khach", "demand_m3"])
         self.demand_pool = {
             True: d[d.loai_khach == "Bán lẻ"].demand_m3.to_numpy(float),
@@ -117,6 +141,23 @@ class Library:
         self.demand_hist = d.groupby("customer_key").demand_m3.apply(lambda s: s.to_numpy(float)).to_dict()
         seen = d.groupby("customer_key").size()
         self.key_freq = np.array([seen.get(k, 0) for k in self.keys], float)
+
+    def _fit_scenarios(self):
+        """Khoảng số khách mỗi kịch bản. fit_days = None: bảng SCENARIOS cũ. Có fit_days (D31): với
+        "song_ban_le" / "ngay_thuong", lấy min/max số khách của các ngày fit cùng nhóm thứ, nới
+        SCENARIO_MARGIN hai phía (tối thiểu 1). Không có ngày fit nào trong nhóm thì giữ bảng cũ."""
+        sc = {k: dict(v) for k, v in SCENARIOS.items()}
+        if self.fit_days is None:
+            return sc
+        for name in ("song_ban_le", "ngay_thuong"):
+            days = [v for v in self.day_counts.values() if v[0] in sc[name]["weekdays"]]
+            if not days:
+                continue
+            for j, col in ((1, "n_retail"), (2, "n_npp")):
+                lo, hi = min(d[j] for d in days), max(d[j] for d in days)
+                sc[name][col] = (max(1, int(math.floor((1 - SCENARIO_MARGIN) * lo))),
+                                 int(math.ceil((1 + SCENARIO_MARGIN) * hi)))
+        return sc
 
     def _draw_demand(self, key, retail, rng, mode):
         if mode == "khach" and key in self.demand_hist:
@@ -219,7 +260,7 @@ class Library:
         demand_mode: 'khach' = lấy lại nhu cầu lịch sử của chính khách (nếu có), 'loai' = theo loại khách.
         weight: 'tan_suat' = khách xuất hiện nhiều trong 8 ngày được chọn nhiều hơn (+1 làm trơn), 'deu' = đều.
         Khách > 16 m³ được chia thành ceil(d/16) phần bằng nhau (xấp xỉ FFD theo DO của pipeline thật)."""
-        sc = SCENARIOS[scenario]
+        sc = self.scenarios[scenario]
         wd = int(rng.choice(sc["weekdays"])) if weekday is None else weekday
         n_retail = int(rng.integers(*sc["n_retail"], endpoint=True)) if n_retail is None else n_retail
         n_npp = int(rng.integers(*sc["n_npp"], endpoint=True)) if n_npp is None else n_npp
@@ -283,13 +324,18 @@ class Library:
                 pool[f"test_{name}"] = self.spec(data)
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"seed": seed, "mix": mix, "matrix": self.matrix_source, "instances": pool},
+            json.dump({"seed": seed, "mix": mix, "matrix": self.matrix_source,
+                       "fit_days": self.fit_days, "scenarios": self.scenarios, "instances": pool},
                       f, ensure_ascii=False)
         return path
 
     def load_pool(self, path):
-        pool = json.load(open(path, encoding="utf-8"))["instances"]
-        return {iid: self.from_spec(sp) for iid, sp in pool.items()}
+        """Nạp pool; báo lỗi nếu pool sinh với fit_days khác Library hiện tại (D31)."""
+        raw = json.load(open(path, encoding="utf-8"))
+        if raw.get("fit_days") != self.fit_days:
+            raise ValueError(f"{path} sinh với fit_days={raw.get('fit_days')} nhưng contract là "
+                             f"{self.fit_days}: xóa file để sinh lại (python -m alns.vrp.real_instances)")
+        return {iid: self.from_spec(sp) for iid, sp in raw["instances"].items()}
 
 
 def split_by_prefix(instance_ids):
@@ -311,6 +357,14 @@ if __name__ == "__main__":
     ap.add_argument("--train", type=int, default=300)
     ap.add_argument("--val", type=int, default=40)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--config", default=os.path.join("config", "alns_contract.yaml"),
+                    help="đọc data.pool_fit_days (D31) từ contract")
+    ap.add_argument("--fit_days", nargs="*", default=None, help="ghi đè pool_fit_days của contract")
     a = ap.parse_args()
-    Library(a.data).write_pool(a.out, a.train, a.val, a.seed)
-    print("Đã ghi pool vào", a.out)
+    fit = a.fit_days
+    if fit is None and os.path.exists(a.config):
+        import yaml
+        fit = (yaml.safe_load(open(a.config, encoding="utf-8")).get("data") or {}).get("pool_fit_days")
+    lib = Library(a.data, fit_days=fit)
+    lib.write_pool(a.out, a.train, a.val, a.seed)
+    print("Đã ghi pool vào", a.out, "| fit_days:", lib.fit_days, "| kịch bản:", lib.scenarios)

@@ -137,7 +137,7 @@ tải_tuyến + d_c ≤ 16
 
 ## 4. Giới hạn và rủi ro cần nói thật
 
-1. **Rò rỉ nhẹ giữa bộ sinh và tập test:** phân phối nhu cầu và trọng số chọn khách được ước lượng từ chính 8 ngày thật dùng làm test. Tập khách hàng thực tế vốn dùng chung, nhưng để chặt chẽ nên ước lượng trên một phần số ngày rồi test trên các ngày còn lại (ví dụ giữ 23/09 và 25/09 hoàn toàn ngoài). *Chưa làm.*
+1. **Rò rỉ nhẹ giữa bộ sinh và tập test:** phân phối nhu cầu và trọng số chọn khách được ước lượng từ chính 8 ngày thật dùng làm test. Tập khách hàng thực tế vốn dùng chung, nhưng để chặt chẽ nên ước lượng trên một phần số ngày rồi test trên các ngày còn lại (ví dụ giữ 23/09 và 25/09 hoàn toàn ngoài). **Đã làm 08/12/2026 (D31):** bộ sinh chỉ ước lượng từ 17, 18, 21, 22, 24/09; 19, 23, 25/09 là test giữ ngoài; khách train/val mang m³ của ngày giữ ngoài giảm từ 30,7% xuống 0,2% (`docs/data-scope-decisions.md`).
 2. **Chia khách > 16 m³ trong bộ sinh** là chia đều, không theo DO / dòng hàng như pipeline thật. Số phần giống nhau, nhưng m³ từng phần có thể khác.
 3. **Khung giờ theo loại khách là giả định** (bán lẻ 21:00–06:00, NPP 08:00–17:00), chưa xác nhận với doanh nghiệp.
 4. **Kịch bản sinh** lấy khoảng quy mô từ 8 ngày, tức là mẫu rất nhỏ. Các khách trong cùng một ngày được chọn độc lập, không mô hình hoá tương quan (ví dụ cả chuỗi WinMart cùng đặt hàng).

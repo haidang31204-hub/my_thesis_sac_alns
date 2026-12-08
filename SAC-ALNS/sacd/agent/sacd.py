@@ -7,6 +7,8 @@ from torch.optim import Adam
 from .base import BaseAgent
 from sacd.model import TwinnedQNetwork, CateoricalPolicy
 from sacd.utils import disable_gradients, soft_update
+from sacd.env import REWARD_ID
+from sacd.state import phi_names
 
 
 class SacdAgent(BaseAgent):
@@ -14,8 +16,8 @@ class SacdAgent(BaseAgent):
     SAC-Discrete chọn joint action (destroy, repair, degree) cho ALNS.
 
     frozen_encoder:
-        None             -> chế độ standalone, state = phi (12 chiều)
-        FrozenGraphEncoder -> chế độ frozen_gat, state = [z || phi] (140 chiều).
+        None             -> chế độ standalone, state = phi (sacd/state.phi_names, 30 chiều)
+        FrozenGraphEncoder -> chế độ frozen_gat, state = [z || phi] (128 + 30 chiều).
                             Encoder chạy trong env, KHÔNG nằm trong optimizer nào.
     """
 
@@ -50,7 +52,10 @@ class SacdAgent(BaseAgent):
         self.q1_optim = Adam(self.online_critic.Q1.parameters(), lr=lr)
         self.q2_optim = Adam(self.online_critic.Q2.parameters(), lr=lr)
 
-        # Target entropy = -log(1/|A|) * ratio.
+        # Target entropy = ratio * log|A| (log|A| = entropy của phân phối đều trên |A| action).
+        # ratio là tham số cần tune (docs/dsac.md mục 1): 0.98 (Christodoulou 2019) gần như ép
+        # policy chọn đều 72 action; thử {0.3, 0.5, 0.7, 0.98} qua train.py --target_entropy_ratio.
+        self.target_entropy_ratio = target_entropy_ratio
         self.target_entropy = -np.log(1.0 / num_actions) * target_entropy_ratio
 
         self.log_alpha = torch.zeros(1, requires_grad=True, device=self.device)
@@ -71,7 +76,12 @@ class SacdAgent(BaseAgent):
             action_registry=self.env.registry.to_dict(),
             registry_id=self.env.registry.registry_id(),
             objective_id=self.env.objective_cfg.get("id"),
-            horizon=self.env.M)
+            horizon=self.env.M,
+            target_entropy_ratio=target_entropy_ratio,
+            target_entropy=float(self.target_entropy),
+            reward_id=REWARD_ID,
+            reward=self.env.reward_cfg,
+            phi_names=phi_names(self.env.registry))
 
     # ------------------------------------------------------------ acting
     def _to_tensors(self, state, mask):
@@ -168,10 +178,10 @@ class SacdAgent(BaseAgent):
         with open(os.path.join(save_dir, 'agent_config.json'), encoding='utf-8') as f:
             saved = json.load(f)
         for key in ['mode', 'obs_dim', 'num_actions', 'registry_id', 'encoder_artifact_id',
-                    'objective_id']:
+                    'objective_id', 'reward_id', 'phi_names']:
             if saved.get(key) != self.config[key]:
                 raise ValueError(f"Checkpoint mismatch on '{key}': "
-                                 f"{saved[key]} != {self.config[key]}")
+                                 f"{saved.get(key)} != {self.config[key]}")
         self.policy.load(os.path.join(save_dir, 'policy.pth'))
         self.online_critic.load(os.path.join(save_dir, 'online_critic.pth'))
         self.target_critic.load(os.path.join(save_dir, 'target_critic.pth'))

@@ -4,7 +4,9 @@ Thu dữ liệu pretrain GAT (Giai đoạn A).
 Với mỗi instance:
   1. Nghiệm đầu = nghiệm GIAI ĐOẠN 1 (alns.vrp.twostage.stage1_start, số xe khóa ở N*),
      giống điểm bắt đầu của DSAC; phải qua validate_complete.
-  2. Chạy trajectory ALNS: action ngẫu nhiên + SA (behavior policy đơn giản).
+  2. Chạy trajectory ALNS: action ngẫu nhiên + SA (behavior policy đơn giản). SA giống baseline và
+     DSAC (D27): T0 theo Ropke (tính trên nghiệm Clarke–Wright ở giai đoạn 1, dùng lại ở giai đoạn 2),
+     hệ số làm nguội tự chỉnh `cooling_rate(search.stage2, steps_per_instance)` (D24), hạ nhiệt 1 lần/vòng.
   3. Cứ `record_every` vòng: lấy incumbent S_t làm state, thử `probes_per_state`
      action trên BẢN SAO -> nhãn feasible và delta = F(S_t) - F(S'_t) (trước SA).
 
@@ -22,10 +24,21 @@ import zlib
 import numpy as np
 
 from alns.vrp.actions import ActionRegistry, OperatorBridge
-from alns.vrp.twostage import load_stage1_cache, stage1_start
+from alns.vrp.initial import clarke_wright_tw
+from alns.vrp.twostage import cooling_rate, load_stage1_cache, stage1_start, start_temperature
 from alns.vrp.instances import load_or_create_instances
 from alns.vrp.routing import objective, validate_complete, sa_accept
 from alns.vrp.contract import load_config
+from alns.vrp.outputs import contract_id
+
+
+def sa_start(data, cfg, info):
+    """T0 của SA như baseline / DSAC (D27): lấy từ kết quả giai đoạn 1; cache cũ không có T0 thì
+    tính lại theo Ropke trên nghiệm Clarke–Wright (giống sacd/env.py)."""
+    T0 = (info or {}).get("T0")
+    if T0 is None:
+        T0 = start_temperature(data, clarke_wright_tw(data), cfg["objective"], cfg["search"])
+    return T0
 
 
 def collect_instance(instance_id, data, split_name, cfg, registry, seed, stage1_cache=None):
@@ -34,14 +47,15 @@ def collect_instance(instance_id, data, split_name, cfg, registry, seed, stage1_
     bridge = OperatorBridge(data, registry, act_cfg["repair_max_tries"],
                             act_cfg["max_vehicles"], act_cfg.get("max_remove"), obj_cfg)
 
-    state, _ = stage1_start(data, cfg, seed=0, cache=stage1_cache, instance_id=instance_id)
+    state, info = stage1_start(data, cfg, seed=0, cache=stage1_cache, instance_id=instance_id)
     ok, reason = validate_complete(data, state, state.max_routes)
     if not ok:
         print(f"[skip] {instance_id}: initial solution invalid ({reason})")
         return [], []
 
     F_cur = objective(data, state, obj_cfg)
-    T = col_cfg["sa_start_ratio"] * F_cur
+    T = sa_start(data, cfg, info)
+    cooling = cooling_rate(cfg["search"]["stage2"], col_cfg["steps_per_instance"])
 
     states, records = [], []
     for t in range(col_cfg["steps_per_instance"]):
@@ -75,12 +89,13 @@ def collect_instance(instance_id, data, split_name, cfg, registry, seed, stage1_
             F_cand = objective(data, cand, obj_cfg)
             if sa_accept(F_cand - F_cur, T, rng):
                 state, F_cur = cand, F_cand
-        T *= col_cfg["sa_cooling"]
+        T *= cooling
 
     return states, records
 
 
-def collect(cfg):
+def collect(cfg, limit=None):
+    """limit: chỉ thu `limit` instance đầu mỗi split (kiểm tra nhanh)."""
     registry = ActionRegistry.from_config(cfg["actions"])
     instances, split, source = load_or_create_instances(cfg["data"])
     seed = cfg["collect"]["seed"]
@@ -89,7 +104,7 @@ def collect(cfg):
     all_states, all_records = [], []
     start = time.time()
     for split_name in ["train", "val", "test"]:
-        for k, instance_id in enumerate(split[split_name]):
+        for k, instance_id in enumerate(split[split_name][:limit]):
             states, records = collect_instance(
                 instance_id, instances[instance_id], split_name, cfg, registry,
                 seed=seed * 100003 + zlib.crc32(instance_id.encode()) % 100003,
@@ -106,6 +121,7 @@ def collect(cfg):
     meta = {
         "registry": registry.to_dict(),
         "registry_id": registry.registry_id(),
+        "contract_id": contract_id(cfg),
         "objective": cfg["objective"],
         "actions": cfg["actions"],
         "collect": cfg["collect"],
@@ -131,10 +147,17 @@ def print_class_balance(records):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=os.path.join("GAT", "config.yaml"))
+    parser.add_argument("--limit", type=int, default=None, help="số instance mỗi split (kiểm tra nhanh)")
+    parser.add_argument("--steps", type=int, default=None, help="ghi đè collect.steps_per_instance")
+    parser.add_argument("--output", default=None, help="ghi đè collect.output")
     args = parser.parse_args()
     cfg = load_config(args.config)
+    if args.steps is not None:
+        cfg["collect"]["steps_per_instance"] = args.steps
+    if args.output is not None:
+        cfg["collect"]["output"] = args.output
 
-    dataset = collect(cfg)
+    dataset = collect(cfg, args.limit)
     out = cfg["collect"]["output"]
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "wb") as f:

@@ -1,6 +1,6 @@
 # ALNS — Thông số đã chốt
 
-**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.12
+**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.20
 **Phạm vi:** routing contract của `SAC-ALNS/alns/`. Baseline roulette ALNS, môi trường DSAC (`sacd/env.py`) và nhãn pretrain GAT đều phải dùng đúng các thông số này.
 **Liên quan:** `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md` (lộ trình sửa code), `SAC-ALNS/config/alns_contract.yaml` (file cấu hình máy đọc), tài liệu project `claude/data-scope-decisions.md` (phạm vi và cách dựng dữ liệu).
 
@@ -31,8 +31,8 @@ ALNS phải xếp mọi khách lên các xe sao cho, theo thứ tự quan trọn
 | # | Quyết định | Giá trị chốt | Nguồn chuẩn |
 |---|---|---|---|
 | D1 | Khôi phục ALNS v0.3 | **Không.** Viết lại theo lộ trình trên nền code hiện tại | alns.md |
-| D2 | Portfolio | **6 destroy × 3 repair × 5 degree = 90 action** | alns.md |
-| D3 | Degree | **[0.10, 0.20, 0.30, 0.40, 0.50]**, là tỷ lệ số **node** bị xóa | alns.md |
+| D2 | Portfolio | **6 destroy × 3 repair × 4 degree = 72 action** (từ D30; trước đó 5 degree = 90 action) | alns.md |
+| D3 | Degree | **[0.10, 0.20, 0.30, 0.40]** (từ D30; trước đó có 0.50), là tỷ lệ số **node** bị xóa | alns.md |
 | D4 | Giờ xuất phát | **Không có giờ chung.** Mỗi xe rời nhà máy vừa kịp tới khách đầu tiên đúng giờ mở nhận hàng (mục 4) | data-scope (time window) + alns.md (quy tắc) |
 | D5 | Giới hạn thời lượng tuyến | ~~Không có~~ → **thay bằng D23** (hard cap 720 phút, 07/12/2026) | alns.md |
 | D6 | Ngưỡng overtime | Tuyến dài quá **480 phút** kể từ lúc xe xuất phát thì phần vượt là overtime (chi phí mềm) | alns.md |
@@ -55,6 +55,11 @@ ALNS phải xếp mọi khách lên các xe sao cho, theo thứ tự quan trọn
 | D24 | Làm nguội SA | **Tự chỉnh theo số vòng**: c = end_temp_frac^(1/số vòng), end_temp_frac = 0,002 (`search.stageX.cooling: auto`). Với 25.000 vòng c ≈ 0,99975 như Ropke; chạy ít vòng thì vẫn nguội hết khi kết thúc (mục 9.3.1) | alns.md |
 | D25 | Dừng sớm | Giai đoạn 1: mỗi lần thử dừng khi 2.000 vòng liền bank không giảm, **kể cả khi bank < 5** (`min_bank: 0`; Ropke: 5). Giai đoạn 2: dừng khi **5.000 vòng liền best không giảm** (`no_improve`), tối đa 25.000 vòng; tùy chọn `time_limit_sec` | alns.md |
 | D26 | Giai đoạn 1 khi chạy nhiều seed | Chạy **một lần mỗi ngày, seed 0**, lưu `data/stage1_cache.pkl`; mọi seed và mọi phương pháp (baseline, DSAC) bắt đầu giai đoạn 2 từ cùng nghiệm. Seed chỉ ảnh hưởng giai đoạn 2 | alns.md |
+| D27 | DSAC đánh giá trong cùng vòng lặp | DSAC chỉ thay **bộ chọn operator** (`sacd/selector.PolicySelector`) trong `twostage.lns`; SA, làm nguội, dừng sớm, ngân sách, file đầu ra giống baseline. Khi train, `sacd/env.py` cũng dùng T0 Ropke và làm nguội tự chỉnh theo horizon (bỏ `env.sa` cũ: T0 = 0,05·F0, c = 0,97). Thu dữ liệu GAT (`GAT/collect.py`) cũng dùng cùng SA từ 08/12/2026: T0 Ropke từ giai đoạn 1, `cooling_rate(search.stage2, steps_per_instance)` (bỏ `sa_start_ratio` 0,05 và `sa_cooling` 0,98) | alns.md |
+| D28 | Gộp lần ghé theo địa chỉ giao (`site_id`) | Các mã khách **cùng `point_id`** (cùng địa chỉ giao, kể cả khác `customer_key` / `customer_id`) là một **site**. Trên một xe, các stop cùng site **phải liền nhau** (ràng buộc cứng) và là **một lần ghé**: 15 phút cố định tính một lần. SPLIT vẫn đếm theo `customer_key`. Contract `data.site_key: point_id` (null = site theo `customer_key`). Chỉ áp trong code (`prepare`), **không sửa dữ liệu** trong `Data/`. Lý do: thư viện có 363 điểm chung ≥ 2 mã khách; trước D28 ALNS xếp xen kẽ các mã ở cùng điểm (0 km) thành nhiều lần ghé, ví dụ 25/09 có 14 lần ghé lặp không liền kề, đều ở điểm 513 (08/12/2026) | alns.md |
+| D30 | Bỏ degree 0.50 | Degree còn [0.10, 0.20, 0.30, 0.40], **72 action**. Lý do: (i) vì trần 100 (D19), 0.50 cho cùng số lần ghé bị xóa như 0.40 trên mọi instance từ 250 node (42% pool train sau D31; 52% ở pool cũ); (ii) 0.50 có tỉ lệ thất bại / bị từ chối cao nhất và tốn gấp 3 lần mỗi vòng so với 0.10; (iii) A/B có cặp 8 ngày × 3 seed không cho thấy bỏ nó làm xấu kết quả (ΔF −0,47%, Wilcoxon p = 0,48) và nhanh hơn 10%. Không được viết là bỏ 0.50 làm nghiệm tốt hơn. Bằng chứng: `docs/improve.md` mục 1 (08/12/2026) | improve.md |
+| D31 | Tách ngày cho bộ sinh pool | Bộ sinh train/val chỉ ước lượng nhu cầu, tần suất khách, quy mô kịch bản từ 17, 18, 21, 22, 24/09 (`data.pool_fit_days`); 19, 23, 25/09 là test giữ ngoài (held-out). `summary.csv` có cột `held_out`; kết quả DSAC/GAT báo tách hai nhóm. Chi tiết và số đo: `docs/data-scope-decisions.md` (08/12/2026) | data-scope |
+| D29 | `related_removal` = Shaw removal của Ropke & Pisinger (2006) | Trọng số khoảng cách / giờ phục vụ / khối lượng = 9 / 3 / 2, chọn ngẫu nhiên với p = 6 như bài gốc (mục 2.3). Thay công thức cũ không có nguồn (08/12/2026) | alns.md |
 | D17 | `c_s`, `γ` | **c_s = 20** (1 lần tách ≈ 20 km ≈ 40 phút overtime); **γ = 2000** (mỗi node trong bank). Hiệu chỉnh trên 3 ngày thật (mục 3.6) | alns.md |
 
 ---
@@ -71,11 +76,11 @@ Thứ tự dưới đây quyết định `action_id`. **Không được đổi t
 | 1 | `random_route_removal` | 1 | `criticality_repair` | 1 | 0.20 |
 | 2 | `string_removal` | 2 | `regret_repair` | 2 | 0.30 |
 | 3 | `worst_removal` | | | 3 | 0.40 |
-| 4 | `sequence_removal` | | | 4 | 0.50 |
+| 4 | `sequence_removal` | | | | |
 | 5 | `related_removal` | | | | |
 
 ```text
-action_id = (d · 3 + r) · 5 + k          (0 … 89)
+action_id = (d · 3 + r) · 4 + k          (0 … 71; trước D30: · 5, 0 … 89)
 ```
 
 ### 2.2. Degree → số node bị xóa
@@ -85,7 +90,7 @@ count = min(n, max(1, ceil(rho · n)), 100)   n = số node của instance (sau 
                                               100 = trần của Ropke & Pisinger (2006), D19
 ```
 
-| n | 0.10 | 0.20 | 0.30 | 0.40 | 0.50 | Số mức khác nhau |
+| n | 0.10 | 0.20 | 0.30 | 0.40 | 0.50 (đã bỏ, D30) | Số mức khác nhau (5 degree cũ) |
 |---:|---:|---:|---:|---:|---:|---:|
 | 22 | 3 | 5 | 7 | 9 | 11 | 5 |
 | 64 | 7 | 13 | 20 | 26 | 32 | 5 |
@@ -96,9 +101,9 @@ count = min(n, max(1, ceil(rho · n)), 100)   n = số node của instance (sau 
 | 493 | 50 | 99 | 100 | 100 | 100 | 3 |
 
 - Các ngày dữ liệu thật có từ 22 đến 493 node sau khi chia bắt buộc, và 83–637 node sau khi chia phần D20 (`split_min_part_m3 = 0,5`). Với n ≤ 200 cả 5 mức khác nhau.
-- **Hệ quả của trần (D19), cần nêu trong báo cáo:** với n > 200, các mức cao bị trần cắt về 100 và cho cùng số lần ghé bị xóa. Ở ngày T2/T4 (538–637 node sau D20), degree 0.2 đến 0.5 đều cho 100, nên thực chất chỉ còn 2 mức. Registry vẫn giữ 90 action (không đổi `action_id`); DSAC chỉ thấy các action trùng tác dụng trên instance lớn. Lý do chấp nhận: không có trần thì một vòng trên ngày ~450 node mất tới 60 giây (`SAC-ALNS/report.md` mục 3.4), không huấn luyện được.
+- **Hệ quả của trần (D19), cần nêu trong báo cáo:** với n > 200, các mức cao bị trần cắt về 100 và cho cùng số lần ghé bị xóa. Ở ngày T2/T4 (538–637 node sau D20), degree 0.2 đến 0.5 đều cho 100, nên thực chất chỉ còn 2 mức. Trước D30 registry giữ 90 action và DSAC thấy các action trùng tác dụng trên instance lớn; **D30 bỏ degree 0.50** vì trùng với 0.40 trên mọi instance từ 250 node (`docs/improve.md` mục 1). Sau D30, ngày T2/T4 vẫn chỉ còn 2 mức (0.20–0.40 cùng cho 100). Lý do chấp nhận: không có trần thì một vòng trên ngày ~450 node mất tới 60 giây (`SAC-ALNS/report.md` mục 3.4), không huấn luyện được.
 - Degree 0.40–0.50 làm repair chậm rõ rệt (đo 05/12 với repair legacy, n = 50: regret khoảng 33–46 ms, so với khoảng 11 ms ở degree 0.20). Với ngày gần 500 node, một vòng ALNS ở degree 0.50 sẽ chậm đáng kể; cần đo lại khi có repair mới.
-- So với 45 action: target entropy của SAC tăng từ log 45 ≈ 3,81 lên log 90 ≈ 4,50 nats.
+- Entropy của phân phối đều: log 72 ≈ 4,28 nats (90 action cũ: log 90 ≈ 4,50).
 - Nếu một node đã bị chia trong ALNS (D10b), mỗi phần là một lần ghé; `count` vẫn đếm theo **lần ghé**.
 
 ### 2.3. Cách mỗi destroy dùng `count` (đã code 07/12/2026, `alns/vrp/destroyopt.py`)
@@ -112,7 +117,7 @@ Quy tắc chung: **mọi destroy phải xóa đúng `count` lần ghé**, và t�
 | `string_removal` | Xóa các đoạn liên tiếp quanh các node gần một tâm ngẫu nhiên, mỗi route một đoạn mỗi lượt, dài tối đa bằng số lần ghé trung bình mỗi route, **không vòng qua hai đầu route**, đến khi đủ `count` |
 | `worst_removal` | Lặp `count` lần: xếp lần ghé theo km tiết kiệm giảm dần (**tính cả nhà máy ở hai đầu route**), chọn vị trí ⌊y^3·L⌋, y ~ U(0,1) (Ropke & Pisinger 2006, p = 3) |
 | `sequence_removal` | Nối các route thành một chuỗi, xóa đúng `count` lần ghé liên tiếp |
-| `related_removal` | Chọn node gốc ngẫu nhiên; mỗi bước lấy một node đã xóa làm tham chiếu và xóa node có độ liên quan 1/(d/d_max + cùng_route + 0,1) lớn nhất (giữ công thức bản cũ), đến khi đủ `count` |
+| `related_removal` | **Shaw removal theo Ropke & Pisinger (2006, mục 3.1.1), D29.** Độ liên quan R(i,j) = 9·d_ij/d_max + 3·\|T_i − T_j\|/(T_max − T_min) + 2·\|q_i − q_j\|/q_max (R nhỏ = liên quan nhiều; T = giờ bắt đầu phục vụ trong nghiệm hiện tại). Chọn node gốc ngẫu nhiên; mỗi bước lấy một node đã xóa làm tham chiếu, xếp các node còn lại theo R tăng dần, xóa node ở vị trí ⌊y^6·\|L\|⌋, y ~ U(0,1), đến khi đủ `count`. Bản cũ 1/(d/d_max + cùng_route + 0,1) coi hai node cùng tuyến là ÍT liên quan (ngược Shaw) và luôn lấy argmax |
 
 Mọi destroy chỉ xóa node đang nằm trên route (ở giai đoạn 1, node trong request bank giữ nguyên).
 
@@ -149,7 +154,7 @@ Giai đoạn 2 (tối ưu):      cực tiểu  F(S)  = c_s · SPLIT(S) + c_d · 
 1. **Giao đủ hàng:** với mỗi khách, tổng hàng qua mọi lần ghé đúng bằng hàng của khách. Không thiếu, không thừa. Ở giai đoạn 2 không còn hàng nào trong bank.
 2. **Sức chứa:** tổng m³ trên mỗi xe ≤ **16 m³**.
 3. **Time window** là cửa sổ **bắt đầu phục vụ**: `A_i = B_j + s_j + τ_ji`, `B_i = max(A_i, e_i)`, và phải có `B_i ≤ l_i`. Đến sớm thì chờ. Mỗi lần ghé (kể cả từng phần của một khách bị chia) đều phải thỏa.
-4. **Mỗi xe một chuyến.** Một xe ghé mỗi khách tối đa một lần.
+4. **Mỗi xe một chuyến.** Một xe ghé mỗi site (địa chỉ giao, D28) tối đa một lần: các stop cùng site trên một xe phải liền nhau (`routing.sites_contiguous`, lý do `site_not_contiguous` trong `validate_complete`; `verify.py` kiểm lại độc lập).
 5. **Giai đoạn 2:** số xe ≤ N\*.
 
 Thời lượng tuyến tối đa 720 phút (D23, ràng buộc cứng). Từ 480 đến 720 phút: hợp lệ, bị tính overtime.
@@ -177,7 +182,7 @@ Việc cần làm khi chốt báo cáo:
 | `alns/vrp/routing.py` → `objective`, `objective_parts` | Nguồn duy nhất tính F và các thành phần |
 | SA (`sa_accept`) | `delta = F(candidate) − F(current)` (giai đoạn 1 dùng F1) |
 | Reward DSAC (`sacd/env.py`) | Giai đoạn 2: `R = scale · [F(S_t) − F(S_{t+1}) + beta_best·1(best mới) − lambda_fail·1(fail)]` |
-| Nhãn pretrain GAT (`GAT/collect.py`) | `delta = F(S_t) − F(S'_t)`, tính trước SA, trên nghiệm của giai đoạn 2 |
+| Nhãn pretrain GAT (`GAT/collect.py`, `GAT/dataset.py`) | `collect` lưu `delta = F(S_t) − F(S'_t)` (trước SA, giai đoạn 2); pretrain dùng nhãn tương đối `delta / F(S_t)` (từ v1.19, cùng thang với reward DSAC) |
 | Đánh giá | N\*, rồi F_best trung bình trên validation/test, kèm từng thành phần |
 
 `CvrptwState.objective()` legacy (chỉ cộng arc cost, và thực tế đang cộng thời gian) **không được dùng**.
@@ -198,7 +203,7 @@ Việc cần làm khi chốt báo cáo:
 
 | Bước | Cách làm | Ai quyết định |
 |---|---|---|
-| Nghiệm ban đầu | Clarke–Wright có kiểm tra hợp lệ (các khách quá tải đã được chia ở bước dựng dữ liệu) | Thiết kế luận văn |
+| Nghiệm ban đầu | Clarke–Wright (bản song song) có kiểm tra hợp lệ: saving theo **km**, nối i (cuối route) → j (đầu route), không đảo chiều route (có time window); kiểm tra tải, time window, cap 720 phút, liền khối site (D28). Khách còn ở đầu/cuối route thì vẫn ghép tiếp được (bản trước 08/12/2026 khóa khách sau lần ghép đầu và dùng saving theo phút). Các khách quá tải đã được chia ở bước dựng dữ liệu | Thiết kế luận văn |
 | Giai đoạn 1 | Bỏ route có **ít m³ nhất**; cực tiểu `F1 = γ·|bank| + c_d·D + c_ot·OT` (không có `c_s`, D16). Request bank chỉ tồn tại trong giai đoạn này. Một khách ≤ 16 m³ chỉ được chia theo thùng (D10b) trong giai đoạn này, vì chỉ ở đây việc chia mới có thể bớt xe | Tiêu chí chọn route là của luận văn (bài gốc không nói) |
 | Giai đoạn 2 | Khóa số xe = N\*; cực tiểu `F = c_s·SPLIT + c_d·D + c_ot·OT`. DSAC chọn operator ở giai đoạn này | Thiết kế luận văn |
 | Ngân sách | Theo bài gốc: Φ = 25.000, τ = 2.000, ngưỡng 5. Có thể thu nhỏ theo kích thước instance nhưng phải ghi lại | Bài gốc |
@@ -208,6 +213,7 @@ Việc cần làm khi chốt báo cáo:
 1. Ưu tiên "ít xe nhất" được xử lý **lexicographic bằng hai giai đoạn** theo Ropke & Pisinger (2006), không bằng chi phí cố định mỗi xe. Hệ quả: mô hình không bao giờ đánh đổi "thêm xe để giảm km/overtime".
 2. Vì số xe bị khóa ở giai đoạn 2, reward DSAC chỉ phản ánh tách đơn, km và overtime, không bị chi phối bởi các lần đổi số xe.
 3. Phần là thiết kế của tác giả (không phải của bài gốc): chọn route ít m³ nhất để bỏ, DSAC chỉ ở giai đoạn 2, việc chia khách theo thùng.
+4. **Nhiệt độ SA ban đầu T0** tính **một lần** trên nghiệm Clarke–Wright (công thức Ropke mục 3.5, γ = 0) và **dùng lại cho giai đoạn 2** (`twostage.solve` truyền `start_info["T0"]`), không tính lại trên nghiệm bắt đầu giai đoạn 2. Ví dụ 25/09 (trước D28): T0 = 125 trong khi F lúc vào giai đoạn 2 là 2.946, tức SA giai đoạn 2 khá "lạnh" (nhận nghiệm tệ hơn ~4% F với xác suất 0,5 ở vòng đầu). Đây là lựa chọn có chủ ý để mọi phương pháp dùng cùng T0; cần ghi rõ khi báo cáo.
 
 ### 3.6. Hiệu chỉnh `c_s` và `γ` (06/12/2026) — số liệu cho báo cáo
 
@@ -418,7 +424,7 @@ Số xe N\* sau giai đoạn 1 (1 seed):
 | `alns/vrp/routing.py` | `service_eff`: 15 phút cố định ở đầu mỗi lần ghé; `count_splits` đếm theo `customer_key`; F / F1; giờ xuất phát D4 |
 | `alns/vrp/fastinsert.py` | Kiểm tra chèn theo `service_eff`; không chèn khách khác vào giữa hai phần liền kề; chi phí chèn D21 |
 | Destroy | Xóa theo node (phần); `related_removal` hay xóa các phần cùng khách cùng lúc (khoảng cách 0) |
-| GAT (schema graph) | Node = phần; schema giữ `routing_graph_v1_proposed`, phải thu và pretrain lại |
+| GAT (schema graph) | Node = phần; từ v1.19 schema `routing_graph_v2_sparse` (graph thưa, cạnh cùng khách / cùng site, đặc trưng tách / OT / khoảng tới cap), phải thu và pretrain lại |
 | DSAC | Hoạt động ở giai đoạn 2; reward theo F (có SPLIT) |
 
 **Ghi chú cho báo cáo (D20).** Chia thành các phần theo lũy thừa 2 cho phép xếp một lượng bất kỳ của khách (sai số ≤ 0,5 m³) bằng một tập con các phần, chỉ với k + 1 node mỗi khách (chia đều thành phần 0,5 m³ thì cần d/0,5 node). Cái giá là số node tăng: ngày 25/09 từ 64 lên 228, ngày 23/09 từ 493 lên 637. Đây là cách hiện thực của tác giả, không có trong Ropke & Pisinger (2006).
@@ -477,7 +483,15 @@ Kiểm tra đã chạy: `tests/check_fastinsert.py` (109.459 phép chèn, 0 sai 
 | 06/12/2026 | v1.6: **chốt `c_s = 20`, `γ = 2000`** (D17) từ hiệu chỉnh trên 3 ngày thật; D16 phạt tách chỉ ở giai đoạn 2; thêm mục 3.6 (phương pháp, số liệu, đánh đổi cho báo cáo) |
 | 06/12/2026 | v1.7: D18 chốt time window theo loại khách làm giả định mô hình; D19 trần 100 lần ghé bị xóa áp cho mọi degree, kèm hệ quả: ngày > 200 node còn ít hơn 5 mức khác nhau |
 | 07/12/2026 | v1.8: **code xong đợt sửa gộp** (mục 6). Thêm D20 (chia phần lũy thừa 2 cho D10b), D21 (chi phí chèn của repair), D22 (giai đoạn 2 được tách nếu lợi hơn c_s); mục 2.3 theo code; mục 3.7 kết quả baseline trên 8 ngày thật; mục 5 thêm vấn đề tuyến ~20 giờ ngày T2/T4 |
+| 08/12/2026 | v1.20: sửa số liệu D30 theo pool mới (D31): degree 0,5 trùng 0,4 trên 42% instance train (pool cũ 52%); bảng pool ở `docs/improve.md` mục 1.3 đo lại. Kiểm tra cache giai đoạn 1 (`data/stage1_cache.pkl`, 348 instance): khóa khớp contract, mọi nghiệm qua `verify.py`, chạy lại 4 instance cho kết quả giống hệt |
+| 08/12/2026 | v1.19: **GAT schema v2 + nối DSAC** (`docs/gat_suggest.md` mục 1–3, 5, 6, 8): graph thưa (k-NN 16 theo km + depot + cùng khách + cùng site + cung route), encoder GATv2 thưa O(ΣE); thêm 5 node feature (`customer_splits`, `route_overtime`, `duration_slack`, `is_part`, `site_shared`) và 3 edge feature (`same_customer`, `same_site`, `same_route`); dataset theo state, batch theo tổng số node, không cache graph, normalizer cộng dồn; nhãn delta tương đối `delta / F(S_t)`; checkpoint lưu và so `contract_id`, lưu `z_normalizer.json` (z chuẩn hóa theo state train); `FrozenGraphEncoder` cache z theo incumbent. Không đổi routing contract; checkpoint GAT cũ (`gat_v1`) bị từ chối |
+| 08/12/2026 | v1.18: **D31 tách ngày cho bộ sinh pool** (`data.pool_fit_days`, `Library(fit_days)`, kịch bản tính lại từ ngày fit, `load_pool` từ chối pool sai `fit_days`, khóa cache giai đoạn 1 và `contract_id` có `fit_days`, cột `held_out`); tạo `docs/data-scope-decisions.md` (phụ lục D28, D31, chờ gộp bản gốc từ Project) |
+| 08/12/2026 | v1.17: **D30 bỏ degree 0.50** → 72 action (`actions.degrees: [0.10, 0.20, 0.30, 0.40]`); bằng chứng `docs/improve.md` mục 1. `registry_id` đổi: cache giai đoạn 1, dữ liệu GAT, checkpoint DSAC cũ bị bỏ qua / từ chối; kết quả baseline phải chạy lại; φ DSAC 31 → 30 chiều |
+| 08/12/2026 | v1.16: `GAT/collect.py` dùng SA theo D27 (T0 Ropke từ giai đoạn 1, làm nguội auto theo số vòng); bỏ `collect.sa_start_ratio`, `collect.sa_cooling` trong `GAT/config.yaml` |
+| 08/12/2026 | v1.15: sửa các vấn đề mức vừa/nhỏ: **D29** `related_removal` theo Shaw/Ropke; Clarke–Wright saving theo km và không khóa khách sau lần ghép đầu; ghi chú T0 giai đoạn 2 (mục 3.5); cột `sec` không cộng giai đoạn 1 từ cache, thêm `stage1_cached`; `verify.py` kiểm N\*; `plot_results.py` viết lại (mục 9.5); xóa thật code legacy `alns/ALNS.py`, `accept/`, `select/`, `stop/`, `vrp/runner.py` (v1.12 ghi đã xóa nhưng file còn); `environment.yml` thêm pandas |
+| 08/12/2026 | v1.14: **D28 gộp lần ghé theo `point_id`** (`data.site_key`): `routing.site_groups` / `sites_contiguous`; `service_eff`, `fastinsert` (chỉ chèn sát khối cùng site, không cắt khối), Clarke–Wright, `validate_complete`, `verify.py`, `outputs.py` dùng site; khóa cache giai đoạn 1 và `contract_id` có `site_key`. Sửa luôn lỗi một xe ghé lại cùng khách không liền kề (trước đây chỉ chặn chèn vào giữa hai phần liền kề). Bảng 3.7/3.8 là bản TRƯỚC D28: chạy lại; GAT/DSAC không đổi code nhưng phải thu dữ liệu và train lại |
 | 07/12/2026 | v1.9: **D23 hard cap thời lượng tuyến 720 phút** (thay D5), `data.max_route_duration: 720`; mục 3.8 so sánh số xe có / không có cap |
+| 07/12/2026 | v1.13: **mục 9.8** + code nhóm 1–2: D27 DSAC đánh giá trong cùng vòng lặp `lns` (`sacd/selector.py`, `sacd/evaluate.py`), env train dùng cùng SA; đầu ra mỗi đợt một thư mục (config, environment, cột `valid`, F0, git); `alns/vrp/verify.py`; `plot_results.py` gộp nhiều đợt; tạo `docs/Todolistreport.md` (nhóm 3–4) |
 | 07/12/2026 | v1.12: dọn code legacy (`alns/ALNS.py`, `accept/`, `select/`, `stop/`, `alns4ppo.py`, `vrp/runner.py`, shim trong `GAT/`, `shared_sacd.py`, phần cũ trong `solution.py` và `initial.py`); thêm **mục 9.4b** lưu công thức roulette cũ (A, B) và bản đang dùng (C) để viết lại khi cần |
 | 07/12/2026 | v1.11: **code xong mục 9.5–9.6**: đầu ra 4 loại file + `plot_results.py`; D24 làm nguội tự chỉnh; D25 dừng sớm (giai đoạn 1 `min_bank: 0`, giai đoạn 2 `no_improve: 5000`); D26 giai đoạn 1 chạy một lần mỗi ngày (seed 0) và dùng chung |
 | 07/12/2026 | v1.10: thêm **mục 9 ghi chú thiết kế hệ thống**: luồng tổng thể, lý do các lựa chọn thiết kế, bẫy đã biết, đối chiếu code ALNS cũ (lỗi `autofit`), **đặc tả đầu ra** (tổng hợp, JSON từng lần chạy, bảng tuyến theo ngày, bảng lần ghé, cache giai đoạn 1) và thứ tự việc trước khi chạy chính thức |
@@ -519,13 +533,13 @@ Giai đoạn 1: giảm xe (roulette, request bank, γ)   alns/vrp/twostage.reduc
    ▼
 Giai đoạn 2: tối ưu F, số xe khóa ở N*
    ├─ baseline: roulette + SA            twostage.optimize
-   ├─ DSAC standalone: chọn 1/90 action  sacd/env.py + sacd/agent
+   ├─ DSAC standalone: chọn 1/72 action  sacd/env.py + sacd/agent
    └─ DSAC + Frozen GAT                  GAT/ (pretrain từ GAT/collect.py)
    ▼
 Đầu ra: CSV tổng hợp (đã có) + JSON từng lần chạy + bảng tuyến (mục 9.5, chưa code)
 ```
 
-Mọi phương pháp dùng chung một **routing contract** (`config/alns_contract.yaml`): cùng dữ liệu, cùng 90 action, cùng hàm mục tiêu, cùng giai đoạn 1. Đổi contract thì dữ liệu GAT và checkpoint DSAC cũ bị loader từ chối (kiểm tra `registry_id`, `objective.id`).
+Mọi phương pháp dùng chung một **routing contract** (`config/alns_contract.yaml`): cùng dữ liệu, cùng 72 action (D30), cùng hàm mục tiêu, cùng giai đoạn 1. Đổi contract thì dữ liệu GAT và checkpoint DSAC cũ bị loader từ chối (kiểm tra `registry_id`, `objective.id`; checkpoint GAT so cả `contract_id` từ v1.19).
 
 ### 9.2. Các lựa chọn thiết kế chính và lý do
 
@@ -594,7 +608,7 @@ search:
 
 ### 9.5. Đặc tả đầu ra (outcome) — **ĐÃ CODE 07/12/2026** (`alns/vrp/outputs.py`, `plot_results.py`)
 
-> Tên file thực tế: với `--out results/baseline_real.csv` → (a) `results/baseline_real.csv`, (c) `results/baseline_real_routes.csv` và `results/baseline_real_stops.csv`, (b) `results/runs/<instance>_roulette_seed<k>.json`, (d) `data/stage1_cache.pkl`. Các cột đúng như bảng dưới; trong JSON, `stage1` / `stage2` đều có `operators` (giai đoạn 1 chỉ có khi giai đoạn 1 chạy trong lần đó, không lấy từ cache), `stage2.roulette_weights` là trọng số roulette cuối. `python plot_results.py --summary results/baseline_real.csv` vẽ thử đủ 6 loại chart vào `results/figures/`.
+> Tên file thực tế (từ v1.13): **mỗi đợt chạy một thư mục** `results/<ngày-giờ>_<tên>/` (không ghi đè) gồm `summary.csv` (a), `routes.csv` và `stops.csv` (c), `runs/<instance>_<method>_seed<k>.json` (b), `config.yaml` (bản sao đầy đủ contract), `environment.json` (git commit, có file chưa commit không, Python / numpy, máy, lệnh chạy); cache giai đoạn 1 ở `data/stage1_cache.pkl` (d). `summary.csv` có thêm `F_stage1`, `overtime_stage1`, `improvement_pct`, `valid`, `valid_msg` (kiểm tra độc lập `alns/vrp/verify.py` sau mỗi lần chạy), `git_commit`, `git_dirty`. Các cột đúng như bảng dưới; trong JSON, `stage1` / `stage2` đều có `operators` (giai đoạn 1 chỉ có khi giai đoạn 1 chạy trong lần đó, không lấy từ cache), `stage2.roulette_weights` là trọng số roulette cuối. `python plot_results.py --run_dir <thư mục 1> [<thư mục 2> ...]` vẽ 6 loại chart (gộp nhiều phương pháp để so sánh, chỉ lấy dòng `valid`).
 
 Mục tiêu: một lần chạy cho đủ dữ liệu để (i) vẽ mọi chart báo cáo, (ii) DSAC/GAT dùng lại đúng giai đoạn 1, (iii) không phải chạy lại khi cần thêm chart. Ba loại file, cùng khóa `(instance, method, seed)`. `method` ∈ {`roulette`, `dsac_standalone`, `dsac_gat`} để baseline và DSAC chung một định dạng.
 
@@ -608,7 +622,7 @@ Mục tiêu: một lần chạy cho đủ dữ liệu để (i) vẽ mọi chart
 | `splits_min`, `splits`, `splits_opt` | tách bắt buộc, tổng, tùy chọn = tổng − bắt buộc |
 | `km`, `overtime`, `F` | kết quả cuối |
 | `n_routes_over_480`, `max_duration` | số tuyến có overtime, tuyến dài nhất (phút) |
-| `sec`, `contract_id` | tổng thời gian; `registry_id` + `objective.id` + cap để biết chạy với contract nào |
+| `stage1_cached`, `sec`, `contract_id` | giai đoạn 1 lấy từ cache (D26) hay chạy trong lần này; `sec` = thời gian của CHÍNH lần chạy này (giai đoạn 1 từ cache thì không cộng `sec_stage1`, từ 08/12/2026); `registry_id` + `objective.id` + cap + chia phần + `site_key` để biết chạy với contract nào |
 
 **(b) Chi tiết một lần chạy — `results/runs/<instance>_<method>_seed<k>.json`**
 
@@ -648,6 +662,8 @@ Mỗi dòng **một lần ghé** (tùy chọn, file `results/stops_<tên>.csv`):
 | Tần suất và hiệu quả từng destroy / repair / degree | (b) `operators` |
 | Phân bố tải (%), thời lượng tuyến, overtime theo ngày; so sánh T2/T4 với ngày thường | (c) |
 | Bản đồ tuyến, Gantt giờ giao theo xe | (c) + `stops` |
+
+**`plot_results.py` (cập nhật 08/12/2026)** gộp nhiều thư mục đợt chạy, tách mọi chart theo `method`: `1_tong_hop` (số xe, tách thêm, km, overtime, F, % cải thiện), `2_hoi_tu_<ngày>` (F_best trung bình ± độ lệch theo vòng và theo giây), `3_operator` (mỗi phương pháp một hàng, % kết quả và % số lần chọn), `4_tuyen` (tải, thời lượng, mốc 480/720), `5_ban_do_<ngày>_<method>` (có nhà máy, cùng tỉ lệ km hai trục; `routes.csv` có `depot_lat`, `depot_lng`), `6_gantt_<ngày>_<method>` (NPP / bán lẻ / lẫn, mốc 480 phút), `7_giai_doan_1`, và bảng `tables/tong_hop.csv` (trung bình ± độ lệch) + `tables/wilcoxon.csv` (Wilcoxon có cặp theo (ngày, seed) giữa từng cặp phương pháp, cho F, N, tách, km, overtime). `verify.py` kiểm thêm số xe ≤ N\* và tính site độc lập với `routing.py`.
 | Có / không có cap 720 phút | (a) + (c), hai contract_id khác nhau |
 
 ### 9.6. Thay đổi cho ALNS trước khi chạy chính thức — **ĐÃ CODE 07/12/2026** (D24, D25, D26)
@@ -658,6 +674,17 @@ Mỗi dòng **một lần ghé** (tùy chọn, file `results/stops_<tên>.csv`):
 | 2 | Làm nguội tự chỉnh: hệ số = (T_end / T0)^(1 / số vòng), T_end là một tỷ lệ nhỏ của T0 (không dùng ngưỡng tuyệt đối và không ép ≤ 0,99 như code cũ) | Có | Ghi là khác bài gốc; với 25.000 vòng gần như trùng 0,99975 |
 | 3 | Dừng sớm: giai đoạn 1 dừng khi k vòng liền bank không giảm (kể cả bank < 5); giai đoạn 2 dừng khi k vòng không cải thiện best; tùy chọn giới hạn giây | Có | Ghi rõ k; nếu so sánh theo thời gian thì baseline và DSAC cùng giới hạn giây |
 | 4 | Sinh và lưu cache giai đoạn 1 cho 8 ngày test trước, rồi mọi phương pháp đọc lại | Không (chỉ tách bước) | Bảo đảm cùng N* |
+
+### 9.8. Điều kiện để kết quả ALNS dùng làm mốc đối chiếu (07/12/2026)
+
+| Nhóm | Nội dung | Trạng thái |
+|---|---|---|
+| 1. So sánh công bằng | DSAC chạy trong cùng `lns` của baseline, chỉ thay bộ chọn (D27): `python -m sacd.evaluate --mode standalone --checkpoint logs/.../model/best --seeds 5`; cùng cache giai đoạn 1 (D26); báo theo cùng số vòng **và** cùng thời gian (`stage2.time_limit_sec`) | **Đã code** |
+| 2. Kết quả tự chứng minh | git commit + cờ file chưa commit, bản sao contract, thông tin máy, cột `valid` (kiểm tra độc lập), F0 / `improvement_pct`, thư mục riêng mỗi đợt | **Đã code** |
+| 3. Thước đo so sánh | seed, Wilcoxon có cặp, gap % tới mốc tham chiếu, anytime, thứ tự ưu tiên, thống kê action DSAC | `docs/Todolistreport.md` mục A |
+| 4. Mốc so sánh bên ngoài | CW / CW + local search, kế hoạch thực tế công ty, tập test sinh thêm, độ nhạy tham số | `docs/Todolistreport.md` mục B |
+
+**Lưu ý khi đọc kết quả DSAC.** Khi train, mỗi episode dài `env.horizon` (100) vòng; khi đánh giá, số vòng theo `stage2.iterations` (tới 25.000). Các đặc trưng phi đã chuẩn hóa theo tiến độ (t / M, T / T0, không cải thiện / M) nên dùng được ở mọi độ dài, nhưng vẫn là giả định cần kiểm tra (Todolistreport mục B, dòng cuối).
 
 ### 9.7. Thứ tự đề xuất trước khi chạy bộ kết quả chính thức
 

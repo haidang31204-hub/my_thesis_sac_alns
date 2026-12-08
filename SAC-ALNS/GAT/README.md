@@ -14,7 +14,7 @@ conda env create -f environment.yml
 conda activate gat-dsac-alns
 ```
 
-Chỉ cần PyTorch thuần, không cần PyTorch Geometric. Lớp GATv2 được viết dạng dense trong `model.py`.
+Chỉ cần PyTorch thuần, không cần PyTorch Geometric. Lớp GATv2 chạy trên graph thưa (edge list, softmax theo node nhận) trong `model.py`.
 
 ## Chạy (luôn chạy từ thư mục `SAC-ALNS`)
 
@@ -22,9 +22,15 @@ Chỉ cần PyTorch thuần, không cần PyTorch Geometric. Lớp GATv2 đượ
 # 1) Thu dữ liệu: trajectory ALNS + probe action -> GAT/data/gat_records.pkl
 python -m GAT.collect --config GAT/config.yaml
 
-# 2) Pretrain encoder + auxiliary heads -> GAT/checkpoints/gat_v1/
+# 2) Pretrain encoder + auxiliary heads -> GAT/checkpoints/gat_v2/
 python -m GAT.pretrain --config GAT/config.yaml
+
+# Kiểm tra nhanh: 3 instance mỗi split, 30 vòng mỗi instance, file riêng
+python -m GAT.collect --limit 3 --steps 30 --output GAT/data/smoke.pkl
 ```
+
+Nên tính sẵn giai đoạn 1 cho pool trước (`python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl`);
+không có cache thì mỗi instance tốn ~40 s cho giai đoạn 1.
 
 Để dùng instance có sẵn thay cho instance sinh ngẫu nhiên, đặt `data.instance_dir` trong `config.yaml` trỏ tới thư mục chứa file `*.pkl`. Mỗi file là một data dict cùng định dạng với `PPO-ALNS/results/instance_*.pkl`.
 
@@ -33,16 +39,16 @@ python -m GAT.pretrain --config GAT/config.yaml
 | File | Vai trò |
 |---|---|
 | `config.yaml` | collect, graph, normalizer, encoder, heads, pretrain. Khối `data` / `actions` / `objective` lấy từ `config/alns_contract.yaml` qua khóa `contract` |
-| `schema.py` | Thứ tự 15 node feature và 6 edge feature (`routing_graph_v1_proposed`) |
+| `schema.py` | Thứ tự 20 node feature và 9 edge feature, topology graph thưa (`routing_graph_v2_sparse`) |
 | `routing.py`, `operators.py`, `instances.py` | **Đã chuyển sang `alns/vrp/`** (`routing.py`, `actions.py`, `instances.py`); ở đây chỉ còn re-export để import cũ không lỗi |
-| `graph_builder.py` | Dựng graph từ nghiệm hoàn chỉnh; `edge_attr[i, j]` = cạnh j → i |
-| `normalization.py` | Standardize các kênh liên tục, fit chỉ trên train |
-| `model.py` | `RoutingGATEncoder`: 2 lớp GATv2 dense, 4 head, residual + LayerNorm, readout mean/max order + depot → `z` 128 chiều |
-| `heads.py` | Auxiliary heads nhận `z` và action → feasibility logit + delta; `pretrain_loss` |
+| `graph_builder.py` | Dựng graph thưa từ nghiệm hoàn chỉnh: `edge_index [2, E]` (gửi j, nhận i), `edge_attr [E, 9]`. Cạnh: self-loop, k-NN (k = 16, km), depot ↔ khách, cùng khách (phần D20), cùng site (D28), cung route hai chiều |
+| `normalization.py` | Standardize các kênh liên tục, fit chỉ trên train bằng tổng cộng dồn (không giữ mọi graph trong RAM) |
+| `model.py` | `RoutingGATEncoder`: 2 lớp GATv2 thưa, 4 head, residual + LayerNorm, readout mean/max order + depot → `z` 128 chiều. Bộ nhớ O(ΣE) |
+| `heads.py` | Auxiliary heads nhận `z` và action → feasibility logit + delta tương đối; `pretrain_loss` |
 | `collect.py` | Giai đoạn A, bước 1 |
-| `dataset.py` | Dataset + `collate_graphs` (pad các graph khác kích thước) |
-| `pretrain.py` | Giai đoạn A, bước 2; chọn checkpoint theo val loss nhỏ nhất |
-| `checkpoint.py` | Lưu/nạp checkpoint (kiểm tra schema, hash, normalizer, registry, objective), `FrozenGraphEncoder`, `assert_encoder_excluded` |
+| `dataset.py` | Dataset theo state (một graph + mọi action đã thử trên nó), nhãn `delta / F(S_t)`; `collate_graphs` nối graph thành batch thưa; `NodeBudgetSampler` gom batch theo tổng số node |
+| `pretrain.py` | Giai đoạn A, bước 2; chọn checkpoint theo val loss nhỏ nhất; tính mean/std của z trên state train (`z_normalizer.json`) |
+| `checkpoint.py` | Lưu/nạp checkpoint (kiểm tra schema, hash, normalizer, registry, objective, `contract_id`, z normalizer), `FrozenGraphEncoder` (z chuẩn hóa, cache theo nghiệm), `assert_encoder_excluded` |
 
 ## Liên kết với các phần còn lại
 
@@ -52,21 +58,35 @@ python -m GAT.pretrain --config GAT/config.yaml
 ```python
 from GAT import load_frozen_encoder, ActionRegistry, assert_encoder_excluded
 
-encoder = load_frozen_encoder("GAT/checkpoints/gat_v1",
+encoder = load_frozen_encoder("GAT/checkpoints/gat_v2",
                               expected_registry=registry,       # phải trùng registry của sacd
-                              expected_objective=cfg["objective"])
-z = encoder.embed(data, state)                 # numpy float32 [128], không gradient
-obs = np.concatenate([z, phi])                 # [128 + 12]
+                              expected_objective=cfg["objective"],
+                              expected_contract_id=contract_id(cfg))   # alns.vrp.outputs
+z = encoder.embed(data, state)                 # numpy float32 [128], đã chuẩn hóa, không gradient
+obs = np.concatenate([z, phi])                 # [128 + phi_dim]
 ...
 assert_encoder_excluded(encoder, [policy_optim, q1_optim, q2_optim, alpha_optim])
 ```
 
-`encoder.artifact_id` (hash của trọng số + normalizer) nên được ghi vào replay buffer và checkpoint của DSAC. Đổi checkpoint GAT thì bắt đầu buffer mới.
+`encoder.artifact_id` (hash của trọng số + normalizer + z normalizer) nên được ghi vào replay buffer và checkpoint của DSAC. Đổi checkpoint GAT thì bắt đầu buffer mới.
+
+`FrozenGraphEncoder` giữ z của nghiệm gần nhất: vòng bị từ chối hoặc repair thất bại không đổi incumbent nên
+không chạy encoder lại (`n_calls` / `n_embed` để đo). Kết quả giống hệt khi không cache.
+
+Đo trên CPU (encoder khởi tạo ngẫu nhiên, 08/12/2026), schema v2 so với v1 dense:
+
+| Ngày | N | Cạnh / node | Embed v1 → v2 | Bộ nhớ cạnh / graph v1 → v2 | Lấy z từ cache |
+|---|---|---|---|---|---|
+| 19/09 | 84 | 19 | 49 → 6 ms | 0,2 → 0,06 MB | 0,06 ms |
+| 25/09 | 229 | 28 | 44 → 15 ms | 1,3 → 0,23 MB | 0,12 ms |
+| 23/09 | 638 | 20 | 249 → 19 ms | 9,8 → 0,45 MB | 0,22 ms |
 
 ## Giới hạn hiện tại (cần biết khi đọc kết quả)
 
-1. **Degree chưa điều khiển được.** Operator legacy tự quyết số order bị xóa, nên `degrees: [null]` và registry có 6 × 3 = **18** action. Khi `destroyopt.py` nhận tham số `count`, đổi thành `[0.10, 0.20, 0.30]`; code sẽ báo lỗi nếu operator chưa hỗ trợ.
-2. **Nhãn feasibility gần như luôn bằng 1.** Với dữ liệu sinh, `num_vehicles = n` và repair legacy mở route mới khi không chèn được, nên candidate gần như luôn hợp lệ (guide 13.5). Head feasibility vì thế chưa học được gì hữu ích; tín hiệu chính lúc này là delta. Muốn có failure thật thì phải giới hạn đội xe (`actions.max_vehicles`) hoặc sửa repair để báo thất bại, không ép nhãn.
-3. **Behavior policy thu dữ liệu** là action ngẫu nhiên + SA, chưa phải roulette ALNS.
+1. **Nhãn feasibility ít thông tin.** Giai đoạn 2 khóa số xe ở N\* nên có thất bại thật, nhưng tỷ lệ khả thi vẫn cao
+   (lần chạy thử 08/12: 0,77 train, 0,96 trên ngày thật). Tín hiệu chính là delta.
+2. **Behavior policy thu dữ liệu** là action ngẫu nhiên + SA từ nghiệm giai đoạn 1, chỉ 200 vòng đầu: phân phối state
+   khác lúc DSAC đánh giá (25.000 vòng). Đề xuất thu trên quỹ đạo roulette nhiều độ sâu: `docs/gat_suggest.md` mục 9.
+3. Chưa có đặc trưng toàn cục của nghiệm trong z (số xe / N\*, tổng SPLIT, tổng OT); một phần đã có trong phi.
 4. Logic routing đã nằm trong `alns/vrp/` (05/12/2026). Các lỗi còn lại của ALNS legacy: xem `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md`.
 5. Các hyperparameter trong `config.yaml` chưa được tune. Checkpoint có loss tốt chỉ chứng minh điều đó trên auxiliary task, không chứng minh DSAC sẽ tốt hơn.

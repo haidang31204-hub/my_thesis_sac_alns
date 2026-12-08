@@ -16,9 +16,6 @@ import argparse
 import math
 import os
 import sys
-from collections import defaultdict
-
-import numpy as np
 
 # Cho phép bấm Run (▶) trong VS Code hoặc chạy "python tests/check_twostage.py" từ bất kỳ thư mục nào:
 # thêm thư mục SAC-ALNS vào sys.path và tính đường dẫn mặc định theo vị trí file.
@@ -28,59 +25,18 @@ if ROOT not in sys.path:
 
 from alns.vrp.contract import read_yaml
 from alns.vrp.real_instances import Library
-from alns.vrp.routing import objective_parts
 from alns.vrp import twostage
 from alns.vrp.instances import prepare
+from alns.vrp.verify import check_solution
 
 
 def independent_check(orig, data, routes, obj):
-    tt, D, tw = data["travel_times"], data["edge_weight"], data["time_windows"]
-    keys = data["customer_key"]
-    fixed = 15.0
-    # 1. giao đủ hàng theo khách gốc
-    want = defaultdict(float)
-    for i in range(1, orig["dimension"]):
-        want[orig["customer_key"][i]] += float(orig["demand"][i])
-    got = defaultdict(float)
-    seen = []
-    for r in routes:
-        for c in r:
-            got[keys[c]] += float(data["demand"][c])
-            seen.append(c)
-    assert sorted(seen) == list(range(1, data["dimension"])), "thiếu / trùng phần"
-    for k in want:
-        assert abs(want[k] - got[k]) < 1e-6, f"khách {k}: {got[k]} != {want[k]}"
-    km = ot = 0.0
-    vehicles_of = defaultdict(set)
-    for v, r in enumerate(routes):
-        assert sum(data["demand"][c] for c in r) <= 16.0 + 1e-6, "quá tải"
-        first = r[0]
-        t = max(0.0, tw[first][0] - tt[0][first])
-        dep = t
-        prev = 0
-        for c in r:
-            t += tt[prev][c]
-            km += D[prev][c]
-            t = max(t, tw[c][0])
-            assert t <= tw[c][1] + 1e-6, f"trễ time window ở node {c}"
-            same_visit = prev != 0 and keys[prev] == keys[c]
-            # phần thay đổi lấy từ dữ liệu (pipeline làm tròn 0,1 phút), phần cố định tính ở đây
-            t += data["service_times"][c] + (0.0 if same_visit else fixed)
-            vehicles_of[keys[c]].add(v)
-            prev = c
-        t += tt[prev][0]
-        km += D[prev][0]
-        assert t <= tw[0][1] + 1e-6, "về depot trễ"
-        ot += max(0.0, t - dep - obj["overtime_after"])
-        if data.get("max_duration") is not None:
-            assert t - dep <= data["max_duration"] + 1e-6, f"tuyến dài {t - dep:.0f} phút > giới hạn"
-    splits = sum(len(v) - 1 for v in vehicles_of.values())
-    p = objective_parts(data, routes, obj)
-    assert abs(p["distance"] - km) < 1e-6 and abs(p["overtime"] - ot) < 1e-6 and p["splits"] == splits, \
-        (p, km, ot, splits)
-    lb = math.ceil(sum(orig["demand"][1:]) / 16.0 - 1e-9)
+    res = check_solution(data, routes, obj, orig=orig)
+    assert res["valid"], res["msg"]
+    lb = math.ceil(sum(orig["demand"][1:]) / float(data["capacity"]) - 1e-9)
     assert len(routes) >= lb
-    return {"N": len(routes), "lb": lb, "splits": splits, "km": round(km, 1), "ot": round(ot, 1)}
+    return {"N": len(routes), "lb": lb, "splits": res["splits"], "km": round(res["km"], 1),
+            "ot": round(res["overtime"], 1)}
 
 
 def main():

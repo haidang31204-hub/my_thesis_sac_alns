@@ -16,7 +16,8 @@ dependencies:
   - pip
   - numpy
   - pyyaml
-  - matplotlib        # alns/Result.py import matplotlib
+  - pandas            # alns/vrp/real_instances.py (đọc thư viện HCM), plot_results.py
+  - matplotlib        # plot_results.py
   - tensorboard       # log của DSAC
   - pip:
       - torch>=2.0

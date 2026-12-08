@@ -93,9 +93,12 @@ def make_split(instance_ids, ratios, seed):
 
 def prepare(lib, data, data_cfg):
     """Áp các quy tắc dữ liệu của contract lên một instance thật:
-    D20 chia phần khách NPP (split_min_part_m3), D23 giới hạn thời lượng tuyến (max_route_duration)."""
+    D20 chia phần khách NPP (split_min_part_m3), D23 giới hạn thời lượng tuyến (max_route_duration),
+    D28 gộp lần ghé theo địa chỉ giao (site_key: point_id | null = theo customer_key)."""
     data = lib.split_cartons(data, data_cfg.get("split_min_part_m3"))
     data["max_duration"] = data_cfg.get("max_route_duration")
+    data["site_key"] = data_cfg.get("site_key")
+    data.pop("_site_group", None)
     return data
 
 
@@ -103,7 +106,7 @@ def load_or_create_instances(data_cfg):
     if data_cfg.get("pool"):
         # pool.json sinh từ Library thật (alns/vrp/real_instances.py), đơn vị km / phút / m³
         from .real_instances import Library
-        lib = Library(data_cfg["library_root"])
+        lib = Library(data_cfg["library_root"], fit_days=data_cfg.get("pool_fit_days"))
         if not os.path.exists(data_cfg["pool"]):
             size = data_cfg.get("pool_size", {"train": 300, "val": 40})
             print(f"[data] chưa có {data_cfg['pool']}: sinh pool mới "

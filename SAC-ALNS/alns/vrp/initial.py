@@ -1,6 +1,7 @@
 import numpy as np
 from .solution import CvrptwState
 from .repairopt import is_time_feasible
+from .routing import site_groups, sites_contiguous
 
 
 def neighbors(edge_weight, customer):
@@ -12,13 +13,17 @@ def neighbors(edge_weight, customer):
 
 
 def clarke_wright_tw(data):
-    """
-    VRPTW implementation of Clarke-Wright savings algorithm
-    """
+    """Clarke–Wright savings (bản song song) cho VRPTW.
+    saving(i, j) = d(0,i) + d(0,j) - d(i,j) theo km (edge_weight). Chỉ ghép khi i là điểm CUỐI một
+    route và j là điểm ĐẦU route khác (không đảo chiều route vì có time window); khả thi khi đủ tải,
+    đúng time window / cap thời lượng (is_time_feasible) và giữ liền khối site (D28).
+    Một khách còn ở đầu hoặc cuối route thì vẫn được ghép tiếp (bản cũ khóa j sau lần ghép đầu)."""
     dimension = data["dimension"]
     demand = data["demand"]
     capacity = data["capacity"]
     travel_times = data["travel_times"]
+    dist = data["edge_weight"]
+    site = site_groups(data)
 
     # 1. Initialize: create independent route for each customer
     routes = [[i] for i in range(1, dimension)]
@@ -27,9 +32,10 @@ def clarke_wright_tw(data):
     savings = []
     for i in range(1, dimension):
         for j in range(i + 1, dimension):
-            # saving = cost(0,i) + cost(0,j) - cost(i,j)
-            saving = travel_times[0][i] + travel_times[0][j] - travel_times[i][j]
-            savings.append((saving, i, j))
+            # nối i (cuối route) -> j (đầu route): bỏ i->0 và 0->j, thêm i->j.
+            # Hai chiều có saving riêng (ma trận km không đối xứng).
+            savings.append((dist[i][0] + dist[0][j] - dist[i][j], i, j))
+            savings.append((dist[j][0] + dist[0][i] - dist[j][i], j, i))
 
     # Sort by savings values in descending order
     savings.sort(reverse=True)
@@ -59,25 +65,17 @@ def clarke_wright_tw(data):
         if total_demand > capacity:
             continue
 
-        # Try different merge methods and check time window constraints
-        merged = None
-        if (
-            path_i[-1] == i and path_j[0] == j
-        ):  # i at end of route i, j at start of route j
-            merged = path_i + path_j
-        elif (
-            path_i[0] == i and path_j[-1] == j
-        ):  # i at start of route i, j at end of route j
-            merged = path_j + path_i
+        # i cuối route của i, j đầu route của j: nối route_i -> route_j
+        merged = path_i + path_j if (path_i[-1] == i and path_j[0] == j) else None
 
-        if merged and is_time_feasible(merged, data):
+        # D28: các stop cùng site trên một xe phải liền nhau
+        if merged and sites_contiguous(merged, site) and is_time_feasible(merged, data):
             # Update route
             routes[route_i] = merged
             routes[route_j] = []
             # Update customer route indices
             for customer in merged:
                 customer_route[customer] = route_i
-            customer_route[j] = None
 
     # Remove empty routes and return results
     return CvrptwState([r for r in routes if r], travel_times)

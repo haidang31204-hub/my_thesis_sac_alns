@@ -9,20 +9,18 @@ contract: config/alns_contract.yaml
 env:
   horizon: 100                # M vòng ALNS hoàn chỉnh / episode
   horizon_is_terminal: true   # true: hết M bước là terminal (không bootstrap); false: truncation
-  sa:
-    start_ratio: 0.05         # T0 = start_ratio * F(S0)
-    cooling: 0.97
-  reward:
-    beta_best: 1.0            # thưởng khi có best mới (đơn vị F)
-    lambda_fail: 1.0          # phạt khi repair thất bại (đơn vị F)
-    scale: 0.01               # nhân toàn bộ reward (không clip)
+  # SA: giống hệt baseline (contract search: T0 Ropke, làm nguội tự chỉnh theo horizon), D27
+  reward:                     # R = scale·[ΔF/F0 + beta·1(best mới) − lambda·1(fail)], docs/dsac.md mục 2
+    beta_best: 0.002          # thưởng best mới = 0,2% F0 (cũ: 1 đơn vị F ≈ 0,13% F0 ở ngày 19)
+    lambda_fail: 0.002        # phạt repair thất bại = 0,2% F0
+    scale: 100.0              # 1 đơn vị reward = 1% F0 (ngày 19, action ngẫu nhiên: |ΔF/F0| trung vị 0,5%, p90 3,4%)
   history_window: 10
   n_ref: 500                  # chuẩn hóa kích thước instance trong phi (ngày thật tới ~500 lần ghé)
   stage1_cache: data/stage1_cache.pkl   # nghiệm giai đoạn 1 tính sẵn (alns.vrp.twostage); null = tính khi reset
   eps: 1.0e-6
 
 gat:                          # chỉ dùng khi --mode frozen_gat
-  checkpoint: GAT/checkpoints/gat_v1
+  checkpoint: GAT/checkpoints/gat_v2
   device: cpu
 
 sac:
@@ -32,7 +30,7 @@ sac:
   memory_size: 100000
   gamma: 0.99
   multi_step: 1
-  target_entropy_ratio: 0.98
+  target_entropy_ratio: 0.98  # cần tune {0.3, 0.5, 0.7, 0.98}, ghi đè bằng train.py --target_entropy_ratio (mục 1)
   start_steps: 2000           # số bước chọn action ngẫu nhiên (trong mask) trước khi học
   update_interval: 1
   target_update_interval: 1   # chỉ dùng khi tau = 0 (hard copy)
