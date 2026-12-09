@@ -1,6 +1,6 @@
 # ALNS — Thông số đã chốt
 
-**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.21
+**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.23
 **Phạm vi:** routing contract của `SAC-ALNS/alns/`. Baseline roulette ALNS, môi trường DSAC (`sacd/env.py`) và nhãn pretrain GAT đều phải dùng đúng các thông số này.
 **Liên quan:** `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md` (lộ trình sửa code), `SAC-ALNS/config/alns_contract.yaml` (file cấu hình máy đọc), tài liệu project `claude/data-scope-decisions.md` (phạm vi và cách dựng dữ liệu).
 
@@ -352,6 +352,54 @@ Số xe N\* sau giai đoạn 1 (1 seed):
 
 ---
 
+### 3.9. Baseline roulette CHÍNH THỨC (08/12/2026) — số liệu cho báo cáo
+
+**Cấu hình:** contract hiện tại (D1–D31, 72 action, cap 720, gộp lần ghé D28); 8 ngày thật × seed 0–4 = **40 lần chạy, 40/40 hợp lệ** (`verify.py`). Giai đoạn 2 tối đa 25.000 vòng, dừng sớm khi 5.000 vòng liền không cải thiện (D25); giai đoạn 1 lấy từ cache seed 0 (D26). Thư mục: `results/20261208-1502_baseline_A`, `-1505_baseline_B`, `-1505_baseline_C` (commit `7cc6080`) và `-2303_bu_21`, `-2304_bu_23`, `-2304_bu_25` (chạy bù seed còn thiếu bằng `--seed_start`, commit `fbbd153`; hai commit chỉ khác CLI và GAT, không khác ALNS). Cả hai commit `git_dirty: false`. (Bảng 3.7 là số cũ, không dùng cho báo cáo.)
+
+| Ngày | n | N\* / lb | F1 (sau GĐ1) | F tb ± sd (5 seed) | CV % | F tốt nhất | Cải thiện % | km tb | Tách tb (tối thiểu) | OT tb (phút) | Tuyến > 480 phút | Dừng GĐ2 | Vòng tb | Giây GĐ2 tb |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 17.09 | 152 | 17 / 16 | 1.428,2 | 1.065,7 ± 1,9 | 0,18 | 1.064,3 | 25,4 | 945,7 | 6,0 (6) | 0 | 0 | no_improve 5/5 | 13.730 | 466 |
+| 18.09 | 140 | 14 / 14 | 1.261,2 | 908,1 ± 17,3 | 1,90 | 892,1 | 28,0 | 824,1 | 4,2 (3) | 0 | 0 | no_improve 5/5 | 14.135 | 326 |
+| 19.09 | 83 | 8 / 8 | 688,8 | 576,8 ± 5,1 | 0,88 | 572,9 | 16,3 | 564,8 | 0,6 (0) | 0 | 0 | no_improve 5/5 | 9.853 | 117 |
+| 21.09 | 538 | 25 / 15 | 3.108,8 | 2.351,2 ± 38,0 | 1,62 | 2.308,6 | 24,4 | 1.783,5 | 5,6 (2) | 911 | 12,8 | budget 3/5 | 21.482 | 1.671 |
+| 22.09 | 121 | 15 / 14 | 1.486,3 | 966,7 ± 20,1 | 2,07 | 945,1 | 35,0 | 882,7 | 4,2 (3) | 0 | 0 | no_improve 5/5 | 14.151 | 289 |
+| 23.09 | 637 | 32 / 24 | 4.893,0 | 3.148,4 ± 26,0 | 0,82 | 3.107,2 | 35,7 | 2.320,8 | 18,0 (10) | 935 | 14,0 | budget 4/5 | 23.197 | 2.254 |
+| 24.09 | 145 | 17 / 16 | 1.299,7 | 1.091,9 ± 8,5 | 0,78 | 1.081,4 | 16,0 | 1.003,9 | 4,4 (4) | 0 | 0 | no_improve 5/5 | 12.455 | 372 |
+| 25.09 | 228 | 27 / 26 | 3.014,9 | 1.863,0 ± 12,3 | 0,66 | 1.841,2 | 38,2 | 1.567,0 | 14,8 (11) | 0 | 0 | no_improve 5/5 | 20.180 | 1.832 |
+
+(F1 tính bằng hàm mục tiêu giai đoạn 2 trên nghiệm giai đoạn 1. Giây đo trên máy người dùng, 3 tiến trình chạy song song.)
+
+**Hội tụ.** 6 ngày nhỏ / vừa đều dừng vì `no_improve`; best cuối cùng tìm được ở vòng 2.200–17.100 và F_best ở 75% số vòng đã bằng F cuối. Ngày **21 và 23 chưa hội tụ**: 7/10 lần chạy hết ngân sách 25.000 vòng, best cuối ở vòng 21.000–24.900, ở 75% số vòng F_best còn cao hơn F cuối 0,4–0,6%, và trong 2.000 vòng cuối vẫn giảm tới 0,4–0,7% ở một số seed. Thêm vòng có thể giảm thêm khoảng ≤ 1% ở hai ngày này.
+
+**Biến thiên giữa seed nhỏ:** CV ≤ 2,1%, F tốt nhất thấp hơn trung bình ≤ 2,3%. 5 seed là đủ cho so sánh có cặp.
+
+**Cấu trúc tuyến** (seed 0):
+- Tuyến NPP: 1,5–2,1 lần ghé, tải 94–100%, 160–200 phút → gần như bài toán xếp thùng, ít chỗ cho ALNS cải thiện km.
+- Tuyến bán lẻ ngày 21 / 23: 13–14 tuyến, ~29 lần ghé, **550 phút, trong đó phục vụ 448 phút** (15 phút cố định × ~29 lần ghé), chạy xe chỉ ~100 phút, không chờ. Toàn bộ OT (~910–935 phút/ngày) nằm ở các tuyến này. Nguyên nhân là cấu trúc mô hình, không phải thuật toán: cửa sổ bán lẻ 21:00–06:00 dài 540 phút > 480 phút chuẩn, giai đoạn 1 đã giảm xe tới mức mỗi tuyến bán lẻ gần lấp đầy cửa sổ, còn giai đoạn 2 khóa số xe nên chỉ có thể đổi OT lấy km chứ không thêm xe. Khoảng cách N\* − lb lớn (10 và 8 xe) vì lb tính theo m³; với bán lẻ, ràng buộc thật là thời gian (cửa sổ + 15 phút/lần ghé), nên lb theo m³ không sát.
+
+**Toán tử (giai đoạn 2, gộp 40 lần chạy):**
+
+| Toán tử | Lần dùng | Best mới % | Tốt hơn % | Thất bại % | Thất bại % ở ngày 21/23 |
+|---|---|---|---|---|---|
+| worst_removal | 205.718 | 0,48 | 18,2 | 6,8 | 11,5 |
+| random_customer_removal | 175.624 | 0,37 | 16,3 | 8,8 | 12,1 |
+| related_removal (Shaw) | 111.598 | 0,25 | 10,4 | 8,7 | 16,4 |
+| string_removal | 104.419 | 0,18 | 8,5 | 8,1 | 22,5 |
+| random_route_removal | 24.453 | 0,06 | 2,0 | 7,7 | 44,3 |
+| sequence_removal | 24.112 | 0,05 | 2,1 | 9,3 | 28,9 |
+| regret_repair | 364.885 | 0,49 | 18,1 | 5,6 | 11,1 |
+| criticality_repair | 171.209 | 0,16 | 9,0 | 5,5 | 26,5 |
+| greedy_repair | 109.830 | 0,09 | 5,6 | 19,9 | 30,6 |
+| degree 0,1 / 0,2 / 0,3 / 0,4 | ~161.000 mỗi mức | 0,44 / 0,31 / 0,29 / 0,28 | 19,1 / 13,9 / 11,7 / 9,5 | 5,2 / 8,4 / 8,9 / 9,4 | |
+
+Roulette học đúng hướng: số lần dùng dồn về worst / random_customer / regret; trọng số cuối (ví dụ ngày 23 seed 0) gần 0 cho random_route, sequence, greedy, criticality. random_route_removal và sequence_removal gần như không tạo cải thiện (≤ 2% vòng tốt hơn, ~0,05% best mới). Đây là điểm DSAC có thể khai thác (chọn toán tử theo trạng thái thay vì trung bình), nên **giữ nguyên bộ 6 × 3 × 4** để so sánh với DSAC.
+
+**Đánh giá (09/12/2026): ALNS đủ ổn để làm mốc so sánh.** Không cần sửa thuật toán trước khi sang GAT / DSAC. Những điểm cần ghi trong báo cáo:
+1. Ngày 21 / 23 chưa hội tụ ở 25.000 vòng (≤ 1% còn lại); so sánh DSAC phải cùng ngân sách vòng (và báo thêm thời gian).
+2. OT ở ngày 21 / 23 là hệ quả cấu trúc (cửa sổ bán lẻ 540 phút, khóa N\*), không phải lỗi tìm kiếm.
+3. lb theo m³ không sát ở ngày nhiều bán lẻ; nếu cần, báo thêm một cận dưới theo thời gian.
+4. Toán tử yếu được giữ lại có chủ đích (bộ toán tử chuẩn Ropke & Pisinger, và là chỗ để bộ chọn học được phân biệt).
+
 ## 4. Thời gian và đơn vị
 
 | Mục | Giá trị chốt |
@@ -483,6 +531,8 @@ Kiểm tra đã chạy: `tests/check_fastinsert.py` (109.459 phép chèn, 0 sai 
 | 06/12/2026 | v1.6: **chốt `c_s = 20`, `γ = 2000`** (D17) từ hiệu chỉnh trên 3 ngày thật; D16 phạt tách chỉ ở giai đoạn 2; thêm mục 3.6 (phương pháp, số liệu, đánh đổi cho báo cáo) |
 | 06/12/2026 | v1.7: D18 chốt time window theo loại khách làm giả định mô hình; D19 trần 100 lần ghé bị xóa áp cho mọi degree, kèm hệ quả: ngày > 200 node còn ít hơn 5 mức khác nhau |
 | 07/12/2026 | v1.8: **code xong đợt sửa gộp** (mục 6). Thêm D20 (chia phần lũy thừa 2 cho D10b), D21 (chi phí chèn của repair), D22 (giai đoạn 2 được tách nếu lợi hơn c_s); mục 2.3 theo code; mục 3.7 kết quả baseline trên 8 ngày thật; mục 5 thêm vấn đề tuyến ~20 giờ ngày T2/T4 |
+| 09/12/2026 | v1.23: `GAT/collect.py` thêm mẫu phân tầng theo kịch bản (`collect.per_scenario`, chỉ train), lưu từng instance + chạy tiếp theo chữ ký cấu hình (`<output>_parts/`); `GAT/pretrain.py` thêm `--data`, `--checkpoint_dir`, `--epochs`. Pilot GAT: 30 train mỗi kịch bản + 40 val, độ sâu 0–5.000 (`docs/changes_2026-12-08.md` mục 10) |
+| 09/12/2026 | v1.22: mục **3.9 baseline roulette chính thức** (8 ngày × 5 seed, 40/40 hợp lệ): bảng F / km / tách / OT / hội tụ / toán tử / cấu trúc tuyến; đánh giá ALNS đủ ổn làm mốc, chuyển sang GAT |
 | 08/12/2026 | v1.21: **thu dữ liệu GAT trên quỹ đạo roulette** (`docs/gat_suggest.md` mục 9, 12): `GAT/collect.py` chạy giai đoạn 2 baseline qua `twostage.lns` (Roulette, SA D27, làm nguội 25.000 vòng, tắt `no_improve`), lấy 4 incumbent ở mỗi độ sâu `collect.depths` = [0, 100, 1.000, 5.000, 15.000], probe bằng RNG riêng (quỹ đạo giống hệt khi không thu); mặc định chỉ split train/val (`collect.splits`), chạy song song `--workers`. Bỏ `collect.steps_per_instance`. Record có thêm `step`, `depth` |
 | 08/12/2026 | v1.20: sửa số liệu D30 theo pool mới (D31): degree 0,5 trùng 0,4 trên 42% instance train (pool cũ 52%); bảng pool ở `docs/improve.md` mục 1.3 đo lại. Kiểm tra cache giai đoạn 1 (`data/stage1_cache.pkl`, 348 instance): khóa khớp contract, mọi nghiệm qua `verify.py`, chạy lại 4 instance cho kết quả giống hệt |
 | 08/12/2026 | v1.19: **GAT schema v2 + nối DSAC** (`docs/gat_suggest.md` mục 1–3, 5, 6, 8): graph thưa (k-NN 16 theo km + depot + cùng khách + cùng site + cung route), encoder GATv2 thưa O(ΣE); thêm 5 node feature (`customer_splits`, `route_overtime`, `duration_slack`, `is_part`, `site_shared`) và 3 edge feature (`same_customer`, `same_site`, `same_route`); dataset theo state, batch theo tổng số node, không cache graph, normalizer cộng dồn; nhãn delta tương đối `delta / F(S_t)`; checkpoint lưu và so `contract_id`, lưu `z_normalizer.json` (z chuẩn hóa theo state train); `FrozenGraphEncoder` cache z theo incumbent. Không đổi routing contract; checkpoint GAT cũ (`gat_v1`) bị từ chối |

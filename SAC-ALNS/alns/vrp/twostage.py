@@ -21,6 +21,7 @@ tính trên F với γ = 0:  T0 = worse_pct · F(S0) / ln(1 / accept_prob).
 Chạy baseline trên 8 ngày thật (từ thư mục SAC-ALNS):
     python -m alns.vrp.twostage --seeds 5 --name baseline
     python -m alns.vrp.twostage --days 23.09.2026 --seed_start 3 --seeds 2 --name bu   # chạy bù seed 3, 4
+    python -m alns.vrp.twostage --seeds 5 --selector random --name ran                 # baseline RAN
 Ghi vào results/<ngày-giờ>_baseline/ (alns/vrp/outputs.py, docs/alns.md mục 9.5): summary.csv,
 routes.csv, stops.csv, runs/*.json, config.yaml, environment.json; và data/stage1_cache.pkl
 (nghiệm giai đoạn 1, chạy một lần mỗi ngày với seed 0).
@@ -97,6 +98,25 @@ class Roulette:
             self._reset_segment()
 
 
+class RandomSelector:
+    """Baseline RAN: chọn destroy, repair, degree đều ngẫu nhiên, không học (docs/dsac.md mục 10.3).
+    Dùng để kiểm tra bộ chọn có học được gì hơn chọn bừa (roulette và DSAC đều phải thắng RAN)."""
+
+    def __init__(self, registry, cfg=None):
+        self.registry = registry
+
+    def pick(self, rng, view=None):
+        return (int(rng.integers(len(self.registry.destroy))),
+                int(rng.integers(len(self.registry.repair))),
+                int(rng.integers(len(self.registry.degrees))))
+
+    def update(self, d, r, outcome, info=None):
+        pass
+
+
+SELECTORS = {"roulette": Roulette, "random": RandomSelector}
+
+
 OUTCOMES = ["uses", "best", "better", "accepted", "rejected", "failed"]
 
 
@@ -137,7 +157,7 @@ def cooling_rate(stage_cfg, iters):
 
 def lns(data, bridge, state, obj_cfg, rng, stage, iters, T0, cooling, selector,
         stop_when_bank_empty=False, tau=None, min_bank=0, no_improve=None, time_limit=None,
-        log_every=0, label="", stats=None, trace=None, trace_every=100, it_offset=0):
+        log_every=0, label="", stats=None, trace=None, trace_every=100, it_offset=0, best=None):
     """Một lần chạy ALNS + SA. stage=1: F1 và cho phép request bank; stage=2: F.
     selector: bộ chọn operator, giao diện
         pick(rng, view) -> (d, r, k)       view = {it, iters, cur, best, F_cur, F_best, T, T0}
@@ -150,11 +170,15 @@ def lns(data, bridge, state, obj_cfg, rng, stage, iters, T0, cooling, selector,
       giai đoạn 1: bank rỗng; hoặc tau vòng liền bank nhỏ nhất không giảm (khi bank >= min_bank);
       giai đoạn 2: no_improve vòng liền best không giảm; hoặc quá time_limit giây.
     stats (OpStats) và trace (list) được ghi thêm nếu truyền vào.
+    best: nghiệm tốt nhất lúc bắt đầu (chạy tiếp một quỹ đạo đã dừng, GAT/collect.py); None = state.
     Trả (best, số vòng đã chạy, lý do dừng)."""
     t0 = time.time()
     cur = state
     F_cur = objective(data, cur, obj_cfg, stage)
-    best, F_best = cur, F_cur
+    if best is None:
+        best, F_best = cur, F_cur
+    else:
+        F_best = objective(data, best, obj_cfg, stage)
     best_bank, last_bank = len(cur.unassigned), 0
     last_best = 0
     T = T0
@@ -472,6 +496,8 @@ def main():
     ap.add_argument("--stage1_cache", default=None,
                     help="chỉ chạy giai đoạn 1 cho mọi instance của contract (pool) và ghi cache, "
                          "vd data/stage1_cache.pkl")
+    ap.add_argument("--selector", choices=sorted(SELECTORS), default="roulette",
+                    help="bộ chọn toán tử: roulette (baseline chính) hoặc random (baseline RAN)")
     ap.add_argument("--workers", type=int, default=1,
                     help="số tiến trình song song khi dùng --stage1_cache (vd bằng số nhân CPU - 1)")
     a = ap.parse_args()
@@ -491,14 +517,17 @@ def main():
     real = {k: prepare(lib, v, cfg["data"]) for k, v in orig_days.items()}
     if a.days:
         real = {k: v for k, v in real.items() if k[len("real_"):] in a.days}
-    files = outputs.OutputFiles(a.out_dir or outputs.default_out_dir(a.name), "roulette", cfg)
+    files = outputs.OutputFiles(a.out_dir or outputs.default_out_dir(a.name), a.selector, cfg)
     cache = open_stage1_cache(a.save_stage1, cfg)
     for iid, data in real.items():
         start, sinfo = stage1_cached(data, cfg, iid, cache, a.save_stage1)
         for seed in range(a.seed_start, a.seed_start + a.seeds):
             print(f"== {iid} seed {seed}: giai đoạn 2 tối đa "
                   f"{cfg['search']['stage2']['iterations']} vòng", flush=True)
-            best, info, details = solve(data, cfg, seed, start=start, start_info=sinfo)
+            selector = SELECTORS[a.selector](ActionRegistry.from_config(cfg["actions"]),
+                                             cfg["search"]["roulette"])
+            best, info, details = solve(data, cfg, seed, start=start, start_info=sinfo,
+                                        selector=selector)
             files.add_run(iid, data, cfg, seed, best.routes, info, details, orig=orig_days[iid])
             print(f"{iid} seed {seed}: N {info['N0']} -> {info['N']} (lb {info['lb']}), "
                   f"tách {info['splits']}, {info['km']} km, OT {info['overtime']} phút, "

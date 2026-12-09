@@ -1,6 +1,6 @@
 # DSAC và DSAC-GAT — thiết kế, thay đổi và trạng thái
 
-**Tạo:** 07/12/2026 · **Cập nhật:** 08/12/2026 (mục 9: xét `dsac_suggest.md`; reward ΔF/F0, φ 30 chiều, tune entropy; D30: 72 action) · Tài liệu chuẩn cho phần **học tăng cường chọn operator**. Thuật toán ALNS, hàm mục tiêu, dữ liệu: `docs/alns.md` (v1.13). Việc cho phần kết quả: `docs/Todolistreport.md`. Hướng dẫn GAT chi tiết (bản 02/12, một phần đã cũ): `docs/FROZEN_GAT_EXPLAINED_AND_CODING_GUIDE_v1.0.md`.
+**Tạo:** 07/12/2026 · **Cập nhật:** 10/12/2026 (mục 10: eval hai cách argmax / stochastic, chọn checkpoint theo % cải thiện, mốc roulette / RAN; trước đó mục 9: reward ΔF/F0, φ 30 chiều, tune entropy, D30: 72 action) · Tài liệu chuẩn cho phần **học tăng cường chọn operator**. Thuật toán ALNS, hàm mục tiêu, dữ liệu: `docs/alns.md` (v1.13). Việc cho phần kết quả: `docs/Todolistreport.md`. Hướng dẫn GAT chi tiết (bản 02/12, một phần đã cũ): `docs/FROZEN_GAT_EXPLAINED_AND_CODING_GUIDE_v1.0.md`.
 
 ---
 
@@ -31,7 +31,7 @@ alns/vrp (contract chung: 72 action, objective v17, dữ liệu thật, cap 720 
    │     python train.py --mode standalone | frozen_gat   -> logs/<mode>/<run>/model/{best,final}
    │
    └─ Đánh giá trên 8 ngày thật (cùng vòng lặp với baseline)
-         python -m sacd.evaluate --mode ... --checkpoint logs/<mode>/<run>/model/best --seeds 5
+         python -m sacd.evaluate --mode ... --checkpoint logs/<mode>/<run>/model/best_argmax --seeds 5   (hoặc best_stochastic + --stochastic, mục 10.1)
          -> results/<ngày-giờ>_dsac_<mode>/   (cùng định dạng với baseline)
 ```
 
@@ -81,6 +81,7 @@ Env (train) và `PolicySelector` (đánh giá) dựng φ bằng cùng hàm: env 
 - Entropy mục tiêu = ratio · log(72); α tự học. `ratio` mặc định 0,98 trong `config/sacd.yaml`, **cần tune** {0,3; 0,5; 0,7; 0,98}: `python train.py ... --target_entropy_ratio 0.5` (mục 9.1). Thư mục log có hậu tố `-te<ratio>`; tensorboard có thêm `stats/entropy_ratio` = entropy / log|A| để so trực tiếp với ratio.
 - Replay 100.000, batch 128, γ = 0,99, soft update τ = 0,005, 2.000 bước đầu chọn ngẫu nhiên trong mask.
 - Checkpoint lưu `agent_config.json` gồm `registry_id`, `objective_id`, `obs_dim`, `mode`, `encoder_artifact_id`, và từ 08/12 thêm `reward_id`, `reward`, `phi_names`, `target_entropy_ratio`, `target_entropy`; **loader từ chối** checkpoint làm với registry / objective / GAT / reward / φ khác. Checkpoint trước 08/12 (φ 12 chiều) không nạp được nữa.
+- Eval trên val (từ 10/12, mục 10): chạy cả argmax và stochastic; chỉ số = % cải thiện trung bình so với F0; lưu `model/best_argmax/`, `model/best_stochastic/`, `model/final/`; kèm mốc roulette / RAN (`val_reference.csv`, `eval_instances.csv`). `agent_config.json` ghi `best_eval_improvement_pct` của từng cách.
 
 ---
 
@@ -102,7 +103,8 @@ Env (train) và `PolicySelector` (đánh giá) dựng φ bằng cùng hàm: env 
 
 ## 4. Đánh giá (D27, 07/12/2026)
 
-- `sacd/selector.py` — `PolicySelector`: bộ chọn operator có cùng giao diện với roulette (`pick(rng, view)`, `update(d, r, outcome, info)`). Nó dựng φ (và z) từ nghiệm hiện tại của vòng lặp, áp mask, chọn action argmax (hoặc lấy mẫu nếu `--stochastic`).
+- `sacd/selector.py` — `PolicySelector`: bộ chọn operator có cùng giao diện với roulette (`pick(rng, view)`, `update(d, r, outcome, info)`). Nó dựng φ (và z) từ nghiệm hiện tại của vòng lặp, áp mask, chọn action argmax (hoặc lấy mẫu nếu `--stochastic`). Dùng checkpoint `best_argmax` khi chạy argmax, `best_stochastic` khi chạy `--stochastic` (mục 10.1).
+- Baseline RAN (`twostage --selector random`, mục 10.4) chạy cùng vòng lặp, cùng đầu ra; so sánh ba bộ chọn RAN / roulette / DSAC.
 - `sacd/evaluate.py`: đọc policy từ checkpoint (kiểm tra registry, objective, obs_dim, GAT), chạy `twostage.solve(..., selector=PolicySelector)` trên 8 ngày thật, ghi `results/<ngày-giờ>_dsac_<mode>/` với `method = dsac_standalone` hoặc `dsac_gat`, kèm `checkpoint.json`.
 - **Giống baseline:** nghiệm giai đoạn 1 (cache), T0, làm nguội, dừng sớm (`no_improve` 5.000, tùy chọn `time_limit_sec`), số vòng tối đa (25.000), kiểm tra `valid`, trace hội tụ, thống kê operator.
 - **So sánh:** `python plot_results.py --run_dir results/<baseline> results/<dsac>`; ghép `summary.csv` theo (instance, seed). Cùng seed thì cùng điểm xuất phát.
@@ -121,10 +123,13 @@ python -m GAT.pretrain --config GAT/config.yaml
 
 python train.py --mode standalone --seed 0
 python train.py --mode standalone --seed 0 --target_entropy_ratio 0.5    # tune entropy (mục 9.1)
-python train.py --mode frozen_gat --seed 0 --gat_checkpoint GAT/checkpoints/gat_v1
+python train.py --mode frozen_gat --seed 0 --gat_checkpoint GAT/checkpoints/gat_v2
 
-python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best --seeds 5
-python -m sacd.evaluate --mode frozen_gat --checkpoint logs/frozen_gat/<run>/model/best --seeds 5
+python -m alns.vrp.twostage --seeds 5 --selector random --name ran            # baseline RAN trên 8 ngày (mục 10.4)
+
+python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best_argmax --seeds 5
+python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best_stochastic --stochastic --seeds 5
+python -m sacd.evaluate --mode frozen_gat --checkpoint logs/frozen_gat/<run>/model/best_argmax --seeds 5
 ```
 
 ---
@@ -152,7 +157,7 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 
 1. Mục 6.1 đã chốt (08/12): làm nguội theo tỉ lệ, không hybrid; horizon 1.000 để mở.
 2. `python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl --workers <số nhân - 1>` cho cả pool.
-3. Standalone: train → chọn checkpoint best theo val → `sacd.evaluate` trên 8 ngày, 5 seed.
+3. Standalone: train (tune entropy 0,3 / 0,5 / 0,7 / 0,98) → chọn cách argmax / stochastic và checkpoint theo **val** (mục 10.1) → `sacd.evaluate` trên 8 ngày, 5 seed. Chạy thêm baseline RAN trên 8 ngày (mục 10.4).
 4. Frozen GAT: đo bộ nhớ (6.2) → collect → pretrain → train → evaluate.
 5. So với baseline theo `docs/Todolistreport.md` mục A.
 
@@ -167,6 +172,7 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 | 07/12/2026 | Đợt sửa gộp ALNS (`docs/alns.md` v1.8): 90 action; objective v17 (bỏ phạt xe, thêm SPLIT); DSAC chỉ ở giai đoạn 2, bắt đầu từ nghiệm giai đoạn 1 (cache dùng chung); dữ liệu thật mặc định; `n_ref` 20 → 500; GAT `L_ref` 1 → 30 km, `H_ref` → 1.440 phút; checkpoint DSAC lưu `objective_id`, GAT so khớp đủ trọng số objective |
 | 07/12/2026 | Sửa lỗi env đọc cache giai đoạn 1 khi thêm cap 720 phút (thiếu khối `data`): env nhận thêm `data_cfg` |
 | 07/12/2026 | **D27**: `sacd/selector.py` + `sacd/evaluate.py` — DSAC đánh giá trong cùng vòng lặp `lns` với baseline; env train dùng cùng SA với baseline (T0 Ropke, làm nguội tự chỉnh); bỏ `env.sa`; xóa `sacd/agent/shared_sacd.py` và các file chuyển tiếp trong `GAT/` |
+| 10/12/2026 | Mục 10: eval val theo cả argmax và stochastic, checkpoint `best_argmax` / `best_stochastic` (bỏ `best`); chọn checkpoint theo % cải thiện trung bình (thay F trung bình); mốc roulette / RAN trên val (`sacd/reference.py`, `val_reference.csv`, `eval_instances.csv`); baseline RAN (`twostage.RandomSelector`, `--selector random`); `sac.eval_modes` |
 | 08/12/2026 | D30 (`docs/alns.md` v1.17): bỏ degree 0.5 → 72 action, φ 31 → 30 chiều; checkpoint làm với 90 action bị từ chối |
 | 08/12/2026 | (sau D28/D29 của `docs/alns.md` v1.14–1.15) Xét `dsac_suggest.md` (mục 9): reward ΔF/F0 (`REWARD_ID dF_over_F0_v1`, scale 100, β = λ = 0,002); φ 12 → 31 chiều (bỏ fleet_use, thêm recent_gain_rate, kết quả vòng trước, tần suất operator); `--target_entropy_ratio` + `stats/entropy_ratio`; checkpoint lưu / kiểm tra `reward_id`, `phi_names`; `twostage.lns` truyền `result`, `k` cho bộ chọn; `build_stage1_cache(..., workers)` + `--workers`; `environment.yml` / `requirements.txt` đã có pandas. Thực nghiệm degree: `docs/improve.md`. Checkpoint cũ không dùng được |
 
@@ -184,7 +190,7 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 | 4 | Factorized policy π(d)π(r\|d)π(k\|d,r) | **Không** làm lúc này (chi phí > lợi ích, 9.4) | — |
 | 5 | Cải thiện φ | **Làm**: thay φ[5], thêm kết quả vòng trước và tần suất operator | `sacd/state.py`, `selector.py`, `twostage.lns` |
 | 6 | Mask không đáng đầu tư | Đồng ý; **thu hẹp degree: đã áp dụng (D30)**, bằng chứng ở `docs/improve.md` | `alns_contract.yaml` |
-| 7 | Baseline RAN | Chưa quyết | — |
+| 7 | Baseline RAN | **Làm (10/12, mục 10.4)** | `twostage.RandomSelector`, `--selector random`, mốc val `sacd/reference.py` |
 | 8 | Kế hoạch tune 40 val, đợt A–F | **Bỏ qua** | — |
 | 9 | Trở ngại thực tế | **Làm**: thêm pandas vào môi trường, chạy giai đoạn 1 song song | `environment.yml`, `requirements.txt`, `--workers` |
 
@@ -246,7 +252,7 @@ Lợi ích: chia sẻ thông tin giữa các action cùng destroy. Lợi ích n�
 Đồng ý không làm mask (mask chỉ có ích khi chặn được action chắc chắn thất bại, mà muốn biết thì phải thử repair trước, tốn bằng chính action đó). Số đo của mình (8 ngày × 3 seed × 5.000 vòng, code sau D28): thất bại trung bình 5,5% ở degree 0,1 và 11,5% ở 0,5. Thất bại cao tập trung ở ngày 19 (32% ở degree 0,5) và ngày 23 (~41–43%, vì 0,2–0,5 cùng xóa 100). Thu hẹp degree xuống {0,1 … 0,4}: **đã áp dụng 08/12 (D30)**, bằng chứng và cách viết báo cáo ở **`docs/improve.md` mục 1**. Tóm tắt: degree 0,5 trùng với 0,4 trên 42% instance train của pool mới (52% ở pool cũ; do trần 100, D19), tốn gấp 3 lần mỗi vòng so với 0,1, và A/B (code sau D28) không cho thấy bỏ nó làm xấu kết quả (Wilcoxon p = 0,48, nhanh hơn 10%).
 
 ### 9.7, 9.8
-RAN chưa quyết; kế hoạch tune 40 instance val bỏ qua (xem bảng đầu mục).
+RAN: đã làm 10/12 (mục 10.4). Kế hoạch tune 40 instance val: bỏ qua (xem bảng đầu mục).
 
 ### 9.9. Trở ngại thực tế (đã làm)
 - `environment.yml` đã có torch, tensorboard nhưng **thiếu pandas** (dùng trong `real_instances.py`, `plot_results.py`); `requirements.txt` còn ghi numpy 1.17 / torch 1.7. Cả hai đã được sửa cùng ngày (alns.md v1.15).
@@ -265,3 +271,53 @@ RAN chưa quyết; kế hoạch tune 40 instance val bỏ qua (xem bảng đầu
 
   Giai đoạn 1 dừng sau ~2.000 vòng (tau, D25), không đốt Φ = 25.000 vòng. Số "~420 s cho instance 90 node" trong gợi ý là số đo trước D25 hoặc trên máy chậm hơn. Phần lớn thời gian là lần thử bỏ xe cuối cùng (thất bại, chạy hết tau = 2.000 vòng).
 - Chi phí thật nằm ở **cache cho pool 340 instance** trước khi train. Đã thêm `--workers N`: chạy song song nhiều instance, mỗi instance vẫn seed 0 nên kết quả **giống hệt** chạy tuần tự (đã kiểm trên pool thử 13 instance: cùng routes, 45 s → 30 s với 2 tiến trình). Vẫn ghi dần và bỏ qua instance đã có, nên tắt máy giữa chừng thì chạy lại tiếp được.
+
+---
+
+## 10. Đánh giá trong lúc train: hai cách chọn action, chỉ số % cải thiện, mốc roulette / RAN (09/12/2026)
+
+Bốn thay đổi này làm **trước lần train thật đầu tiên**, để checkpoint được chọn đúng tiêu chí và mỗi lần eval đều thấy DSAC đang hơn hay kém baseline. Chúng không đổi env, reward, state hay mạng, nên không ảnh hưởng việc học, chỉ đổi cách đo và cách lưu checkpoint. Code: `sacd/agent/base.py` (`evaluate`), `sacd/agent/sacd.py` (`act_eval`), `sacd/reference.py` (mới), `alns/vrp/twostage.py` (`RandomSelector`, `--selector`), `config/sacd.yaml` (`sac.eval_modes`).
+
+### 10.1. Hai cách chọn action khi đánh giá, hai checkpoint `best_argmax` và `best_stochastic`
+
+**Hai cách là gì.** Policy cho ra một phân phối xác suất π(a | s) trên 72 action.
+- *argmax*: luôn chọn action có xác suất cao nhất. Cùng state thì cùng action; phần ngẫu nhiên chỉ còn ở ALNS (khách bị xóa, SA).
+- *stochastic*: rút một action theo π. Action được xác suất 0,4 thì được chọn 40% số lần.
+
+**Vì sao phải đo cả hai.**
+- Lúc train, DSAC luôn **lấy mẫu** (SAC học một policy có entropy, cố ý không dồn hết vào một action). Argmax là hành vi khác với lúc học.
+- Lúc đánh giá thật, ALNS chạy tới 25.000 vòng. Argmax dễ lặp mãi một toán tử và mất đa dạng hóa: ở bản train thử 2.500 bước, policy chọn degree 0,1 ở ~94% số vòng, gần như chỉ string + regret, và hai seed kẹt cùng nghiệm từ vòng 300–700. Stochastic giữ được đa dạng, gần cách roulette vận hành (roulette cũng rút ngẫu nhiên theo trọng số).
+- Cách nào tốt hơn phụ thuộc target entropy: ratio cao → π phẳng → stochastic gần chọn bừa; ratio thấp → π nhọn → hai cách gần nhau. Vì vậy không chốt trước được.
+
+**Vì sao phải có hai checkpoint.** Trước đây checkpoint `best` được chọn theo kết quả argmax. Nếu cuối cùng báo cáo bằng stochastic thì checkpoint đó được chọn theo tiêu chí khác với cách dùng nó, và vì chỉ giữ `best` và `final` nên không thể chọn lại sau khi train xong. Giờ mỗi lần eval chạy **cả hai cách** trên cùng 40 instance val, mỗi cách giữ checkpoint tốt nhất của riêng nó: `model/best_argmax/`, `model/best_stochastic/` (và `model/final/`). Không cần train lại để đổi cách.
+
+**Cách hoạt động.** `evaluate()` lặp qua `sac.eval_modes` (mặc định `[argmax, stochastic]`). Với instance val thứ i: seed env = 10.000 + i ở mọi lần eval và cả hai cách, nên phần ngẫu nhiên của ALNS giống nhau; chế độ stochastic rút action bằng `torch.Generator` riêng cùng seed (`SacdAgent.act_eval`), không đụng RNG toàn cục của torch, nên đo stochastic không làm thay đổi quá trình train.
+
+**Quy tắc báo cáo (chốt trước khi nhìn test).** Sau khi train, so `argmax_improvement_pct` và `stochastic_improvement_pct` tốt nhất trong `eval.csv` (tập **val**). Cách cao hơn là cách báo cáo chính trên 8 ngày test, dùng checkpoint tương ứng (`sacd.evaluate` thêm `--stochastic` nếu chọn stochastic); cách còn lại đưa vào phụ lục. Không chọn theo kết quả test.
+
+**Chi phí.** Mỗi lần eval chạy 40 × 100 vòng × 2 cách (gấp đôi trước). Với `eval_interval` 5.000 và 100.000 bước là 20 lần eval, thêm khoảng 15–20 phút mỗi lần train. Muốn bớt thì để `eval_modes: [argmax]` hoặc tăng `eval_interval`.
+
+### 10.2. Chỉ số chọn checkpoint: % cải thiện trung bình thay cho F trung bình
+
+**Trước:** checkpoint `best` = F_best trung bình tuyệt đối trên 40 instance val, thấp nhất.
+**Vấn đề:** F0 của 40 instance val chênh nhau ~6,5 lần (562 đến 3.662; 93–610 node). Trung bình tuyệt đối gần như chỉ phản ánh vài instance lớn: giảm 1% ở instance F0 = 3.662 (−37) "nặng" bằng giảm 6,5% ở instance F0 = 562. Checkpoint được chọn vì thế thiên về instance lớn, trong khi reward lúc train đã chuẩn hóa theo F0 (mục 9.2), tức coi mọi instance như nhau.
+**Sau:** chỉ số = **% cải thiện trung bình** = mean_i 100 · (F0_i − F_best_i) / F0_i, F0 = F của nghiệm giai đoạn 1; **càng cao càng tốt**. Cùng thang với reward (ΔF/F0) và với cột `improvement_pct` của baseline, nên mọi instance có trọng số như nhau. F trung bình tuyệt đối vẫn được ghi (`*_mean_best_cost`) để tham khảo.
+
+### 10.3. Mốc roulette trong mỗi lần eval
+
+**Vấn đề:** eval chỉ cho số của DSAC; không biết roulette đạt bao nhiêu trên cùng instance, cùng 100 vòng, nên không biết DSAC đang hơn hay kém baseline cho tới khi chạy `sacd.evaluate` trên 8 ngày thật.
+**Cách hoạt động** (`sacd/reference.py`, `val_reference`): lần eval đầu tiên, với mỗi instance val, chạy **đúng vòng lặp ALNS của baseline** (`twostage.solve`) với cùng điều kiện như một episode eval của DSAC: cùng nghiệm giai đoạn 1 (cache) và T0, M = 100 vòng, làm nguội tự chỉnh theo M (D24), tắt dừng sớm và giới hạn thời gian, seed 10.000 + i. Kết quả lưu `<log_dir>/val_reference.csv` (F0, roulette, random cho từng instance), chỉ tính **một lần** mỗi lần train (không phụ thuộc DSAC; khoảng 1–3 phút).
+**Ghi lại mỗi lần eval** (`eval.csv`, tensorboard `eval_<cách>/...`, và màn hình):
+- `gap_vs_roulette_pct` = mean_i 100 · (F_DSAC,i − F_roulette,i) / F_roulette,i — âm là DSAC tốt hơn;
+- `win_rate_vs_roulette` = tỉ lệ instance DSAC thấp hơn roulette;
+- tương tự với RAN (`gap_vs_random_pct`, `win_rate_vs_random`);
+- `eval_instances.csv`: mỗi lần eval, mỗi cách, mỗi instance một dòng (F0, DSAC, roulette, random) để vẽ hoặc kiểm định sau.
+**Lưu ý khi đọc mốc roulette ở 100 vòng.** Roulette cập nhật trọng số mỗi *đoạn* 100 vòng (`search.roulette.segment`), nên trong một episode 100 vòng nó chưa kịp thích nghi lần nào và gần như là RAN. Lần chạy thử 09/12 (pool hiện tại, 40 instance val): roulette cải thiện trung bình 15,9%, RAN 16,4%, tức ngang nhau. Vì vậy ở mốc val, "thắng roulette" chủ yếu nghĩa là "thắng chọn ngẫu nhiên trong 100 vòng"; lợi thế thích nghi của roulette chỉ thể hiện ở lần chạy dài (25.000 vòng). Cũng vì vậy DSAC có thể thắng rõ ở mốc 100 vòng (bản thử 1.500 bước: argmax cải thiện 20,6%, hơn roulette 5,6%) mà chưa chắc thắng ở 25.000 vòng (mục 6.1, 9.3).
+Mốc này chỉ để theo dõi lúc train (100 vòng, tập val). Kết quả chính cho báo cáo vẫn là `sacd.evaluate` trên 8 ngày thật, 25.000 vòng, so với baseline mục 3.9 của `docs/alns.md`.
+
+### 10.4. Baseline RAN (chọn toán tử ngẫu nhiên đều)
+
+**Vì sao cần.** RAN chọn destroy, repair, degree đều ngẫu nhiên và không học gì. Nó trả lời câu hỏi mà hội đồng hay hỏi: "bộ chọn có học được gì không, hay chỉ cần đủ đa dạng là được?". Thứ tự kỳ vọng: RAN ≤ roulette ≤ DSAC. Nếu DSAC không hơn RAN thì policy chưa học được gì có ích; nếu roulette không hơn RAN thì cơ chế thích nghi của roulette cũng không giúp gì trên dữ liệu này. Đây cũng là gợi ý mục 7 của `dsac_suggest.md` (trước đây "chưa quyết").
+**Cách hoạt động.** `alns.vrp.twostage.RandomSelector`: cùng giao diện với `Roulette` (`pick`, `update`), `pick` rút đều `d, r, k`, `update` không làm gì. Chạy trong đúng vòng lặp `lns` (SA, làm nguội, dừng sớm, ngân sách, đầu ra giống hệt), nên chỉ khác bộ chọn.
+- Dùng trong mốc val lúc train (mục 10.3).
+- Chạy chính thức trên 8 ngày thật như baseline: `python -m alns.vrp.twostage --seeds 5 --selector random --name ran` (cột `method = random` trong `summary.csv`; vẽ chung với roulette và DSAC bằng `plot_results.py`).

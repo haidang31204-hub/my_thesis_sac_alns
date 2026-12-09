@@ -2,8 +2,11 @@
 Vòng train DSAC theo episode ALNS.
 
 1 episode = M vòng ALNS trên 1 instance (lấy ngẫu nhiên từ train split).
-Đánh giá = chạy greedy trên toàn bộ instance validation, chỉ số chính là
-F_best trung bình (càng thấp càng tốt); checkpoint "best" lưu theo chỉ số này.
+Đánh giá (docs/dsac.md mục 10): chạy policy trên toàn bộ instance validation theo HAI cách
+chọn action, argmax và stochastic (lấy mẫu theo π). Chỉ số chọn checkpoint là % cải thiện
+trung bình so với nghiệm giai đoạn 1, (F0 − F_best) / F0, càng CAO càng tốt; mỗi cách có
+checkpoint riêng model/best_argmax và model/best_stochastic. Kèm theo là so sánh với
+roulette và RAN chạy cùng điều kiện trên cùng instance (sacd/reference.py).
 """
 from abc import ABC, abstractmethod
 import csv
@@ -23,7 +26,8 @@ class BaseAgent(ABC):
                  target_entropy_ratio=0.98, start_steps=2000,
                  update_interval=1, target_update_interval=1, tau=0.005,
                  use_per=False, num_eval_episodes=None, log_interval=10,
-                 eval_interval=5000, cuda=False, seed=0, state_tag=None):
+                 eval_interval=5000, cuda=False, seed=0, state_tag=None,
+                 eval_modes=("argmax", "stochastic")):
         super().__init__()
         self.env = env
         self.test_env = test_env
@@ -62,7 +66,10 @@ class BaseAgent(ABC):
         self.steps = 0
         self.learning_steps = 0
         self.episodes = 0
-        self.best_eval_cost = np.inf
+        self.eval_modes = list(eval_modes)
+        assert self.eval_modes and set(self.eval_modes) <= {"argmax", "stochastic"}, eval_modes
+        self.best_eval = {m: -np.inf for m in self.eval_modes}   # % cải thiện tốt nhất mỗi cách
+        self.reference = None                                   # mốc roulette / RAN trên val
         self.num_steps = num_steps
         self.batch_size = batch_size
         self.gamma = gamma
@@ -94,6 +101,11 @@ class BaseAgent(ABC):
 
     @abstractmethod
     def exploit(self, state, mask):
+        pass
+
+    @abstractmethod
+    def act_eval(self, state, mask, stochastic, generator=None):
+        """Action khi đánh giá: argmax, hoặc lấy mẫu theo π bằng generator riêng."""
         pass
 
     @abstractmethod
@@ -215,45 +227,87 @@ class BaseAgent(ABC):
             w.add_scalar('stats/entropy_ratio', entropies.detach().mean().item() / np.log(self.env.num_actions), s)
 
     def evaluate(self):
-        """Greedy trên instance validation (cố định, theo thứ tự)."""
-        costs, inits, returns = [], [], []
+        """Chạy policy trên toàn bộ instance validation (cố định, theo thứ tự), mỗi cách chọn
+        action một lượt. Lần đầu tính luôn mốc roulette / RAN (sacd/reference.py).
+
+        Với mỗi instance i: seed env = 10_000 + i ở MỌI lần eval và mọi cách chọn, nên phần ngẫu
+        nhiên của ALNS (khách bị xóa, SA) giống nhau; chế độ stochastic lấy mẫu action bằng một
+        torch.Generator riêng cùng seed, không đụng RNG dùng để train."""
+        from sacd.reference import EVAL_SEED_BASE, val_reference
         ids = self.test_env.instance_ids
-        for i in range(self.num_eval_episodes):
-            iid = ids[i % len(ids)]
-            self.test_env.seed(10_000 + i)                 # cùng RNG mỗi lần eval
-            state, mask = self.test_env.reset(instance_id=iid)
-            total = 0.0
-            for _ in range(self.test_env.M):
-                action = self.exploit(state, mask)
-                state, reward, terminated, truncated, info = self.test_env.step(action)
-                mask = info['mask']
-                total += reward
-                if terminated or truncated:
-                    break
-            costs.append(info['best'])
-            inits.append(info['initial'])
-            returns.append(total)
+        if self.reference is None:
+            print('Tính mốc roulette / RAN trên tập validation (một lần)...', flush=True)
+            self.reference = val_reference(self.test_env, os.path.join(self.log_dir, 'val_reference.csv'))
+            ref = list(self.reference.values())
+            for m in ('roulette', 'random'):
+                impr = float(np.mean([100.0 * (r['F0'] - r[m]) / max(r['F0'], 1e-6) for r in ref]))
+                self.writer.add_scalar(f'eval_reference/{m}_mean_improvement_pct', impr, 0)
+                print(f'  {m:8s}: cải thiện trung bình {impr:.2f}% sau {self.test_env.M} vòng')
 
-        mean_cost = float(np.mean(costs))
-        mean_impr = float(np.mean([100.0 * (a - b) / max(a, 1e-6)
-                                   for a, b in zip(inits, costs)]))
-        if mean_cost < self.best_eval_cost:
-            self.best_eval_cost = mean_cost
-            self.save_models(os.path.join(self.model_dir, 'best'))
+        row = {'steps': self.steps}
+        for mode in self.eval_modes:
+            stochastic = mode == 'stochastic'
+            per = []
+            for i in range(self.num_eval_episodes):
+                iid = ids[i % len(ids)]
+                self.test_env.seed(EVAL_SEED_BASE + i)          # cùng RNG mỗi lần eval
+                gen = torch.Generator(device='cpu').manual_seed(EVAL_SEED_BASE + i)
+                state, mask = self.test_env.reset(instance_id=iid)
+                total = 0.0
+                for _ in range(self.test_env.M):
+                    action = self.act_eval(state, mask, stochastic, gen)
+                    state, reward, terminated, truncated, info = self.test_env.step(action)
+                    mask = info['mask']
+                    total += reward
+                    if terminated or truncated:
+                        break
+                ref = self.reference[iid]
+                per.append({'iid': iid, 'F0': info['initial'], 'best': info['best'], 'return': total,
+                            'roulette': ref['roulette'], 'random': ref['random']})
 
-        self.writer.add_scalar('eval/mean_best_cost', mean_cost, self.steps)
-        self.writer.add_scalar('eval/mean_improvement_pct', mean_impr, self.steps)
-        self.writer.add_scalar('eval/mean_return', float(np.mean(returns)), self.steps)
-        self._write_csv(self.eval_csv, {
-            'steps': self.steps, 'mean_best_cost': mean_cost,
-            'mean_improvement_pct': mean_impr,
-            'mean_return': float(np.mean(returns)),
-            'best_so_far': self.best_eval_cost})
+            impr = float(np.mean([100.0 * (p['F0'] - p['best']) / max(p['F0'], 1e-6) for p in per]))
+            gap_r = float(np.mean([100.0 * (p['best'] - p['roulette']) / p['roulette'] for p in per]))
+            gap_n = float(np.mean([100.0 * (p['best'] - p['random']) / p['random'] for p in per]))
+            win_r = float(np.mean([p['best'] < p['roulette'] - 1e-6 for p in per]))
+            win_n = float(np.mean([p['best'] < p['random'] - 1e-6 for p in per]))
+            cost = float(np.mean([p['best'] for p in per]))
+            ret = float(np.mean([p['return'] for p in per]))
+
+            if impr > self.best_eval[mode]:                 # % cải thiện CAO hơn = tốt hơn
+                self.best_eval[mode] = impr
+                self.save_models(os.path.join(self.model_dir, f'best_{mode}'))
+
+            w = self.writer
+            w.add_scalar(f'eval_{mode}/mean_improvement_pct', impr, self.steps)
+            w.add_scalar(f'eval_{mode}/gap_vs_roulette_pct', gap_r, self.steps)
+            w.add_scalar(f'eval_{mode}/gap_vs_random_pct', gap_n, self.steps)
+            w.add_scalar(f'eval_{mode}/win_rate_vs_roulette', win_r, self.steps)
+            w.add_scalar(f'eval_{mode}/mean_best_cost', cost, self.steps)
+            w.add_scalar(f'eval_{mode}/mean_return', ret, self.steps)
+            row.update({f'{mode}_improvement_pct': round(impr, 4),
+                        f'{mode}_gap_vs_roulette_pct': round(gap_r, 4),
+                        f'{mode}_gap_vs_random_pct': round(gap_n, 4),
+                        f'{mode}_win_rate_vs_roulette': round(win_r, 4),
+                        f'{mode}_win_rate_vs_random': round(win_n, 4),
+                        f'{mode}_mean_best_cost': round(cost, 4),
+                        f'{mode}_mean_return': round(ret, 4),
+                        f'{mode}_best_so_far': round(self.best_eval[mode], 4)})
+            for p in per:
+                self._write_csv(os.path.join(self.log_dir, 'eval_instances.csv'), {
+                    'steps': self.steps, 'mode': mode, 'instance_id': p['iid'],
+                    'F0': round(p['F0'], 4), 'best': round(p['best'], 4),
+                    'roulette': round(p['roulette'], 4), 'random': round(p['random'], 4)})
+
+        self._write_csv(self.eval_csv, row)
         print('-' * 70)
-        print(f'Eval @ {self.steps:<7} mean best cost: {mean_cost:.3f}  '
-              f'improvement: {mean_impr:.2f}%  (best so far {self.best_eval_cost:.3f})')
+        for mode in self.eval_modes:
+            print(f"Eval @ {self.steps:<7} [{mode:10s}] cải thiện {row[f'{mode}_improvement_pct']:6.2f}%  "
+                  f"so roulette {row[f'{mode}_gap_vs_roulette_pct']:+6.2f}% "
+                  f"(thắng {100 * row[f'{mode}_win_rate_vs_roulette']:.0f}%)  "
+                  f"so RAN {row[f'{mode}_gap_vs_random_pct']:+6.2f}%  "
+                  f"(tốt nhất {self.best_eval[mode]:.2f}%)")
         print('-' * 70)
-        return mean_cost
+        return row
 
     @staticmethod
     def _write_csv(path, row):

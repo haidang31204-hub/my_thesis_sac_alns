@@ -27,7 +27,8 @@ class SacdAgent(BaseAgent):
                  update_interval=1, target_update_interval=1, tau=0.005,
                  use_per=False, dueling_net=False, hidden_dim=256,
                  num_eval_episodes=None, log_interval=10, eval_interval=5000,
-                 cuda=False, seed=0, frozen_encoder=None):
+                 cuda=False, seed=0, frozen_encoder=None,
+                 eval_modes=("argmax", "stochastic")):
         self.mode = 'standalone' if frozen_encoder is None else 'frozen_gat'
         self.encoder_artifact_id = None if frozen_encoder is None else frozen_encoder.artifact_id
         state_tag = self.mode if frozen_encoder is None \
@@ -36,7 +37,7 @@ class SacdAgent(BaseAgent):
             env, test_env, log_dir, num_steps, batch_size, memory_size, gamma,
             multi_step, target_entropy_ratio, start_steps, update_interval,
             target_update_interval, tau, use_per, num_eval_episodes,
-            log_interval, eval_interval, cuda, seed, state_tag)
+            log_interval, eval_interval, cuda, seed, state_tag, eval_modes)
 
         obs_dim, num_actions = self.env.obs_dim, self.env.num_actions
         self.policy = CateoricalPolicy(obs_dim, num_actions, hidden_dim).to(self.device)
@@ -100,6 +101,16 @@ class SacdAgent(BaseAgent):
         with torch.no_grad():
             action = self.policy.act(s, m)
         return action.item()
+
+    def act_eval(self, state, mask, stochastic, generator=None):
+        """argmax: action có xác suất cao nhất. stochastic: rút một action theo π(a|s) bằng
+        generator riêng (không dùng RNG toàn cục của torch, nên không ảnh hưởng việc train)."""
+        s, m = self._to_tensors(state, mask)
+        with torch.no_grad():
+            if not stochastic:
+                return self.policy.act(s, m).item()
+            probs = torch.softmax(self.policy.logits(s, m), dim=1)
+            return torch.multinomial(probs, 1, generator=generator).item()
 
     def update_target(self):
         if self.tau > 0:
@@ -172,7 +183,9 @@ class SacdAgent(BaseAgent):
         }, os.path.join(save_dir, 'training_state.pth'))
         with open(os.path.join(save_dir, 'agent_config.json'), 'w', encoding='utf-8') as f:
             json.dump(dict(self.config, steps=self.steps,
-                           best_eval_cost=self.best_eval_cost), f, indent=2)
+                           best_eval_improvement_pct={m: (None if v == -np.inf else round(v, 4))
+                                                      for m, v in self.best_eval.items()}),
+                      f, indent=2)
 
     def load_models(self, save_dir):
         with open(os.path.join(save_dir, 'agent_config.json'), encoding='utf-8') as f:

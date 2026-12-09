@@ -81,7 +81,7 @@
 - **Hàm mục tiêu:** không dùng chi phí cố định/xe. Giảm số xe bằng **hai giai đoạn theo Ropke & Pisinger (2006)**: bỏ route ít m³ nhất → request bank → khóa số xe N*; sau đó cực tiểu F = c_s·số lần tách + km + 0.5·phút overtime. DSAC chọn operator ở giai đoạn 2. **c_s = 20, γ = 2000** (D17, v1.6); c_s chỉ tính ở giai đoạn 2 (D16). Xem `claude/alns-calibration-cs-gamma.md`. (Đã code 07/12/2026: objective `v17_s20_d1_ot0.5_g2000`, không còn `vehicle`.)
 - **Giờ xuất phát:** không có giờ chung; mỗi xe rời nhà máy vừa kịp tới khách đầu đúng giờ mở nhận hàng. Overtime = phần thời lượng tuyến vượt 480 phút kể từ lúc xuất phát (chi phí mềm, không có giới hạn cứng).
 - **Chia hàng:** (a) bắt buộc ở bước dựng dữ liệu như mục "Tham số instance"; (b) tùy chọn trong ALNS: khách ≤ 16 m³ được chia theo thùng chỉ khi giúp bớt được xe. Mỗi lần ghé đúng time window và tốn 15 + 2 phút/m³.
-- **Time window (D18, v1.7):** bảng theo loại khách ở trên là giả định chính thức của mô hình.
+  - **Time window (D18, v1.7):** bảng theo loại khách ở trên là giả định chính thức của mô hình.
 - **Trần degree (D19, v1.7):** count = min(⌈ρn⌉, 100); ngày > 200 node còn ít hơn 5 mức degree khác nhau (445–493 node: 0.3/0.4/0.5 trùng nhau).
 - **Mâu thuẫn trước đó đã giải quyết theo tài liệu này** (16 m³, không giới hạn xe, không hard cap, không giờ xuất phát 06:00, phục vụ 15 + 2/m³, node = (ngày, customer_key)); `max_vehicles: null` đã áp trong `config/alns_contract.yaml`. Chi tiết: `docs/alns.md` mục 8.
 

@@ -41,3 +41,4 @@ sac:
   num_eval_episodes: null     # null = toàn bộ instance validation
   log_interval: 10
   eval_interval: 5000
+  eval_modes: [argmax, stochastic]   # đánh giá val theo cả hai cách chọn action, checkpoint best_argmax / best_stochastic (docs/dsac.md mục 10)

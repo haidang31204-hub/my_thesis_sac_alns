@@ -47,7 +47,9 @@ Giai đoạn 1 chạy một lần mỗi ngày (seed 0) và lưu `data/stage1_cac
 
 **Đánh giá DSAC trong cùng vòng lặp với baseline** (chỉ khác bộ chọn operator, D27)
 ```bash
-python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best --seeds 5
+python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best_argmax --seeds 5
+python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best_stochastic --stochastic --seeds 5
+python -m alns.vrp.twostage --seeds 5 --selector random --name ran     # baseline RAN
 python plot_results.py --run_dir results/<baseline> results/<dsac> --out results/figures_so_sanh
 ```
 
@@ -76,13 +78,13 @@ Các tham số khác:
 | `--config` | File cấu hình, mặc định `config/sacd.yaml` |
 | `--instance_dir` | Thư mục `*.pkl` (data dict như `PPO-ALNS/results/instance_*.pkl`) thay cho instance sinh ngẫu nhiên |
 | `--num_steps` | Ghi đè tổng số vòng ALNS |
-| `--resume` | Nạp trọng số từ `logs/.../model/best` hoặc `.../final`; checkpoint khác chế độ hoặc khác registry sẽ bị từ chối |
+| `--resume` | Nạp trọng số từ `logs/.../model/best_argmax`, `.../best_stochastic` hoặc `.../final`; checkpoint khác chế độ hoặc khác registry sẽ bị từ chối |
 | `--cuda` | Dùng GPU nếu có |
 
 **Kết quả** nằm trong `logs/<mode>/<config>-seed<seed>-<thời gian>/`:
 - `train_episodes.csv`: mỗi episode có best cost, mức cải thiện %, số xe, km, overtime, tỷ lệ accept/fail.
-- `eval.csv`: F_best trung bình trên tập validation sau mỗi lần eval.
-- `model/best/`: checkpoint có F_best validation thấp nhất. `model/final/`: checkpoint cuối.
+- `eval.csv`: mỗi lần eval, theo từng cách argmax / stochastic: % cải thiện trung bình so với F0, chênh lệch và tỉ lệ thắng so với roulette / RAN (`docs/dsac.md` mục 10). `eval_instances.csv`: từng instance. `val_reference.csv`: mốc roulette / RAN trên val (tính một lần).
+- `model/best_argmax/`, `model/best_stochastic/`: checkpoint có % cải thiện val cao nhất theo từng cách chọn action. `model/final/`: checkpoint cuối.
 - `summary/`: log TensorBoard, xem bằng `tensorboard --logdir logs`.
 - `config_used.yaml`: cấu hình và split đã dùng.
 
@@ -98,7 +100,7 @@ Mọi số trong config là điểm xuất phát chưa tune.
 s_t, mask_t -> actor chọn a_t = (d, r, k)
   -> destroy + repair trên bản sao (tối đa repair_max_tries lần) -> validator
   -> hợp lệ: SA nhận/từ chối | hỏng: giữ incumbent, bỏ qua SA
-  -> R_t = scale * [F(S_t) - F(S_{t+1}) + beta_best*1(best mới) - lambda_fail*1(fail)]
+  -> R_t = scale * [(F(S_t) - F(S_{t+1})) / F0 + beta_best*1(best mới) - lambda_fail*1(fail)]
   -> cập nhật best (so với best CŨ) -> hạ nhiệt 1 lần -> s_{t+1} từ incumbent
 ```
 
@@ -133,7 +135,7 @@ SAC-ALNS/
     ├── utils.py
     ├── memory/          # replay float32 + mask, n-step, PER
     └── agent/
-        ├── base.py      # vòng train theo episode, eval theo F_best
+        ├── base.py      # vòng train theo episode, eval argmax + stochastic theo % cải thiện
         └── sacd.py      # SAC-Discrete: target có mask, soft update, save/load
 ```
 
