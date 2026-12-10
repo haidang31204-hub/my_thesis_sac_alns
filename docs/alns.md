@@ -1,6 +1,6 @@
 # ALNS — Thông số đã chốt
 
-**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.23
+**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.24
 **Phạm vi:** routing contract của `SAC-ALNS/alns/`. Baseline roulette ALNS, môi trường DSAC (`sacd/env.py`) và nhãn pretrain GAT đều phải dùng đúng các thông số này.
 **Liên quan:** `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md` (lộ trình sửa code), `SAC-ALNS/config/alns_contract.yaml` (file cấu hình máy đọc), tài liệu project `claude/data-scope-decisions.md` (phạm vi và cách dựng dữ liệu).
 
@@ -531,6 +531,7 @@ Kiểm tra đã chạy: `tests/check_fastinsert.py` (109.459 phép chèn, 0 sai 
 | 06/12/2026 | v1.6: **chốt `c_s = 20`, `γ = 2000`** (D17) từ hiệu chỉnh trên 3 ngày thật; D16 phạt tách chỉ ở giai đoạn 2; thêm mục 3.6 (phương pháp, số liệu, đánh đổi cho báo cáo) |
 | 06/12/2026 | v1.7: D18 chốt time window theo loại khách làm giả định mô hình; D19 trần 100 lần ghé bị xóa áp cho mọi degree, kèm hệ quả: ngày > 200 node còn ít hơn 5 mức khác nhau |
 | 07/12/2026 | v1.8: **code xong đợt sửa gộp** (mục 6). Thêm D20 (chia phần lũy thừa 2 cho D10b), D21 (chi phí chèn của repair), D22 (giai đoạn 2 được tách nếu lợi hơn c_s); mục 2.3 theo code; mục 3.7 kết quả baseline trên 8 ngày thật; mục 5 thêm vấn đề tuyến ~20 giờ ngày T2/T4 |
+| 10/12/2026 | v1.24: `twostage.lns` thêm tham số tùy chọn `best` (chạy tiếp quỹ đạo; mặc định như cũ). `GAT/collect.py` lưu ảnh chụp quỹ đạo trong mỗi phần, thêm độ sâu lớn hơn thì chạy tiếp thay vì thu lại từ vòng 0 (kết quả giống hệt) |
 | 09/12/2026 | v1.23: `GAT/collect.py` thêm mẫu phân tầng theo kịch bản (`collect.per_scenario`, chỉ train), lưu từng instance + chạy tiếp theo chữ ký cấu hình (`<output>_parts/`); `GAT/pretrain.py` thêm `--data`, `--checkpoint_dir`, `--epochs`. Pilot GAT: 30 train mỗi kịch bản + 40 val, độ sâu 0–5.000 (`docs/changes_2026-12-08.md` mục 10) |
 | 09/12/2026 | v1.22: mục **3.9 baseline roulette chính thức** (8 ngày × 5 seed, 40/40 hợp lệ): bảng F / km / tách / OT / hội tụ / toán tử / cấu trúc tuyến; đánh giá ALNS đủ ổn làm mốc, chuyển sang GAT |
 | 08/12/2026 | v1.21: **thu dữ liệu GAT trên quỹ đạo roulette** (`docs/gat_suggest.md` mục 9, 12): `GAT/collect.py` chạy giai đoạn 2 baseline qua `twostage.lns` (Roulette, SA D27, làm nguội 25.000 vòng, tắt `no_improve`), lấy 4 incumbent ở mỗi độ sâu `collect.depths` = [0, 100, 1.000, 5.000, 15.000], probe bằng RNG riêng (quỹ đạo giống hệt khi không thu); mặc định chỉ split train/val (`collect.splits`), chạy song song `--workers`. Bỏ `collect.steps_per_instance`. Record có thêm `step`, `depth` |

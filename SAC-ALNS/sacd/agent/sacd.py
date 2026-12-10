@@ -206,3 +206,5 @@ class SacdAgent(BaseAgent):
         self.q1_optim.load_state_dict(state['q1_optim'])
         self.q2_optim.load_state_dict(state['q2_optim'])
         self.alpha_optim.load_state_dict(state['alpha_optim'])
+        return dict(saved, steps=state['steps'], learning_steps=state['learning_steps'],
+                    episodes=state['episodes'])

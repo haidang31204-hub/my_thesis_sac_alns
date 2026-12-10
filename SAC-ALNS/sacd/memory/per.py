@@ -57,6 +57,18 @@ class PrioritizedMultiStepMemory(MultiStepMemory):
         weights = [(self.it_sum[i] / min_pa) ** -self.beta for i in indices]
         return torch.FloatTensor(weights).to(self.device).view(-1, 1)
 
+    def _extra_state(self):
+        n = self._n
+        return {'per_pa': np.array([self.it_sum[i] for i in range(n)], dtype=np.float64),
+                'per_beta': np.float64(self.beta)}
+
+    def _load_extra_state(self, z):
+        for i, pa in enumerate(z['per_pa']):
+            self.it_sum[i] = float(pa)
+            self.it_min[i] = float(pa)
+        self.beta = float(z['per_beta'])
+        self._cached = None
+
     def update_priority(self, errors):
         assert self._cached is not None
         ps = errors.detach().cpu().abs().numpy().flatten()

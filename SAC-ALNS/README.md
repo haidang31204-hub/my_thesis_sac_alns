@@ -79,6 +79,7 @@ Các tham số khác:
 | `--instance_dir` | Thư mục `*.pkl` (data dict như `PPO-ALNS/results/instance_*.pkl`) thay cho instance sinh ngẫu nhiên |
 | `--num_steps` | Ghi đè tổng số vòng ALNS |
 | `--resume` | Nạp trọng số từ `logs/.../model/best_argmax`, `.../best_stochastic` hoặc `.../final`; checkpoint khác chế độ hoặc khác registry sẽ bị từ chối |
+| `--resume_run` | Chạy tiếp lần train bị ngắt: `python train.py --resume_run logs/standalone/<run>` (bộ đếm, best, replay buffer, log cùng thư mục; `docs/dsac.md` mục 10.5). `--resume` chỉ nạp trọng số rồi train mới |
 | `--cuda` | Dùng GPU nếu có |
 
 **Kết quả** nằm trong `logs/<mode>/<config>-seed<seed>-<thời gian>/`:

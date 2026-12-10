@@ -112,6 +112,37 @@ class ReplayMemory(dict):
     def __len__(self):
         return self._n
 
+    # ---------------------------------------------------- lưu / nạp để chạy tiếp (docs/dsac.md 10.5)
+    KEYS = ('state', 'next_state', 'action', 'reward', 'terminated', 'discount', 'mask', 'next_mask')
+
+    def save(self, path):
+        """Ghi phần đã có dữ liệu của buffer (np.savez, không nén) cùng con trỏ vòng."""
+        n = self._n
+        np.savez(path, _n=n, _p=self._p, state_tag=str(self.state_tag),
+                 **{k: self[k][:n] for k in self.KEYS}, **self._extra_state())
+
+    def load(self, path):
+        z = np.load(path, allow_pickle=False)
+        if str(z['state_tag']) != str(self.state_tag):
+            raise ValueError(f"Replay buffer khác kiểu state: {z['state_tag']} != {self.state_tag}")
+        n = int(z['_n'])
+        if z['state'].shape[1] != self.state_dim or z['mask'].shape[1] != self.num_actions:
+            raise ValueError("Replay buffer khác obs_dim hoặc số action")
+        if n > self.capacity:
+            raise ValueError(f"Replay buffer lưu {n} mẫu > capacity {self.capacity}")
+        self.reset()
+        for k in self.KEYS:
+            self[k][:n] = z[k]
+        self._n = n
+        self._p = int(z['_p']) % self.capacity
+        self._load_extra_state(z)
+
+    def _extra_state(self):
+        return {}
+
+    def _load_extra_state(self, z):
+        pass
+
 
 class MultiStepMemory(ReplayMemory):
 

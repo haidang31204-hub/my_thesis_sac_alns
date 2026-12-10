@@ -1,6 +1,6 @@
 # DSAC và DSAC-GAT — thiết kế, thay đổi và trạng thái
 
-**Tạo:** 07/12/2026 · **Cập nhật:** 10/12/2026 (mục 10: eval hai cách argmax / stochastic, chọn checkpoint theo % cải thiện, mốc roulette / RAN; trước đó mục 9: reward ΔF/F0, φ 30 chiều, tune entropy, D30: 72 action) · Tài liệu chuẩn cho phần **học tăng cường chọn operator**. Thuật toán ALNS, hàm mục tiêu, dữ liệu: `docs/alns.md` (v1.13). Việc cho phần kết quả: `docs/Todolistreport.md`. Hướng dẫn GAT chi tiết (bản 02/12, một phần đã cũ): `docs/FROZEN_GAT_EXPLAINED_AND_CODING_GUIDE_v1.0.md`.
+**Tạo:** 07/12/2026 · **Cập nhật:** 10/12/2026 (mục 10.5–10.6: chạy tiếp lần train bị ngắt, quy trình tune 70.000 bước; mục 10: eval hai cách argmax / stochastic, chọn checkpoint theo % cải thiện, mốc roulette / RAN; trước đó mục 9: reward ΔF/F0, φ 30 chiều, tune entropy, D30: 72 action) · Tài liệu chuẩn cho phần **học tăng cường chọn operator**. Thuật toán ALNS, hàm mục tiêu, dữ liệu: `docs/alns.md` (v1.13). Việc cho phần kết quả: `docs/Todolistreport.md`. Hướng dẫn GAT chi tiết (bản 02/12, một phần đã cũ): `docs/FROZEN_GAT_EXPLAINED_AND_CODING_GUIDE_v1.0.md`.
 
 ---
 
@@ -122,7 +122,8 @@ python -m GAT.collect  --config GAT/config.yaml                     # chỉ cho 
 python -m GAT.pretrain --config GAT/config.yaml
 
 python train.py --mode standalone --seed 0
-python train.py --mode standalone --seed 0 --target_entropy_ratio 0.5    # tune entropy (mục 9.1)
+python train.py --mode standalone --seed 0 --target_entropy_ratio 0.5 --num_steps 70000   # tune entropy (mục 9.1, 10.6)
+python train.py --resume_run logs/standalone/<run>                                  # chạy tiếp lần train bị ngắt (mục 10.5)
 python train.py --mode frozen_gat --seed 0 --gat_checkpoint GAT/checkpoints/gat_v2
 
 python -m alns.vrp.twostage --seeds 5 --selector random --name ran            # baseline RAN trên 8 ngày (mục 10.4)
@@ -157,7 +158,7 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 
 1. Mục 6.1 đã chốt (08/12): làm nguội theo tỉ lệ, không hybrid; horizon 1.000 để mở.
 2. `python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl --workers <số nhân - 1>` cho cả pool.
-3. Standalone: train (tune entropy 0,3 / 0,5 / 0,7 / 0,98) → chọn cách argmax / stochastic và checkpoint theo **val** (mục 10.1) → `sacd.evaluate` trên 8 ngày, 5 seed. Chạy thêm baseline RAN trên 8 ngày (mục 10.4).
+3. Standalone: train (tune entropy 0,3 / 0,5 / 0,7 / 0,98, mỗi giá trị 70.000 bước, mục 10.6; cấu hình chọn được train 100.000 bước × 3 seed, dùng `--resume_run` nếu bị ngắt) → chọn cách argmax / stochastic và checkpoint theo **val** (mục 10.1) → `sacd.evaluate` trên 8 ngày, 5 seed. Chạy thêm baseline RAN trên 8 ngày (mục 10.4).
 4. Frozen GAT: đo bộ nhớ (6.2) → collect → pretrain → train → evaluate.
 5. So với baseline theo `docs/Todolistreport.md` mục A.
 
@@ -172,6 +173,7 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 | 07/12/2026 | Đợt sửa gộp ALNS (`docs/alns.md` v1.8): 90 action; objective v17 (bỏ phạt xe, thêm SPLIT); DSAC chỉ ở giai đoạn 2, bắt đầu từ nghiệm giai đoạn 1 (cache dùng chung); dữ liệu thật mặc định; `n_ref` 20 → 500; GAT `L_ref` 1 → 30 km, `H_ref` → 1.440 phút; checkpoint DSAC lưu `objective_id`, GAT so khớp đủ trọng số objective |
 | 07/12/2026 | Sửa lỗi env đọc cache giai đoạn 1 khi thêm cap 720 phút (thiếu khối `data`): env nhận thêm `data_cfg` |
 | 07/12/2026 | **D27**: `sacd/selector.py` + `sacd/evaluate.py` — DSAC đánh giá trong cùng vòng lặp `lns` với baseline; env train dùng cùng SA với baseline (T0 Ropke, làm nguội tự chỉnh); bỏ `env.sa`; xóa `sacd/agent/shared_sacd.py` và các file chuyển tiếp trong `GAT/` |
+| 10/12/2026 | Mục 10.5–10.6: `train.py --resume_run` chạy tiếp thật sự (bộ đếm, best, replay buffer `replay.npz`, cắt log trùng, tensorboard `purge_step`); `model/final` lưu sau mỗi eval kèm buffer; quy trình tune 70.000 bước (lần te0.3 đêm 09–10/12 bị máy tắt ở bước ~70.000 được dùng luôn). `--resume` cũ giữ nguyên nghĩa: chỉ nạp trọng số, train mới |
 | 10/12/2026 | Mục 10: eval val theo cả argmax và stochastic, checkpoint `best_argmax` / `best_stochastic` (bỏ `best`); chọn checkpoint theo % cải thiện trung bình (thay F trung bình); mốc roulette / RAN trên val (`sacd/reference.py`, `val_reference.csv`, `eval_instances.csv`); baseline RAN (`twostage.RandomSelector`, `--selector random`); `sac.eval_modes` |
 | 08/12/2026 | D30 (`docs/alns.md` v1.17): bỏ degree 0.5 → 72 action, φ 31 → 30 chiều; checkpoint làm với 90 action bị từ chối |
 | 08/12/2026 | (sau D28/D29 của `docs/alns.md` v1.14–1.15) Xét `dsac_suggest.md` (mục 9): reward ΔF/F0 (`REWARD_ID dF_over_F0_v1`, scale 100, β = λ = 0,002); φ 12 → 31 chiều (bỏ fleet_use, thêm recent_gain_rate, kết quả vòng trước, tần suất operator); `--target_entropy_ratio` + `stats/entropy_ratio`; checkpoint lưu / kiểm tra `reward_id`, `phi_names`; `twostage.lns` truyền `result`, `k` cho bộ chọn; `build_stage1_cache(..., workers)` + `--workers`; `environment.yml` / `requirements.txt` đã có pandas. Thực nghiệm degree: `docs/improve.md`. Checkpoint cũ không dùng được |
@@ -321,3 +323,44 @@ Mốc này chỉ để theo dõi lúc train (100 vòng, tập val). Kết quả 
 **Cách hoạt động.** `alns.vrp.twostage.RandomSelector`: cùng giao diện với `Roulette` (`pick`, `update`), `pick` rút đều `d, r, k`, `update` không làm gì. Chạy trong đúng vòng lặp `lns` (SA, làm nguội, dừng sớm, ngân sách, đầu ra giống hệt), nên chỉ khác bộ chọn.
 - Dùng trong mốc val lúc train (mục 10.3).
 - Chạy chính thức trên 8 ngày thật như baseline: `python -m alns.vrp.twostage --seeds 5 --selector random --name ran` (cột `method = random` trong `summary.csv`; vẽ chung với roulette và DSAC bằng `plot_results.py`).
+
+### 10.5. Chạy tiếp lần train bị ngắt (`--resume_run`)
+
+**Vì sao cần.** Trên máy người dùng, một lần train 100.000 bước mất khoảng 3,9 giờ (đo đêm 09–10/12: 65.000 bước trong 2,5 giờ). Đêm đó máy tự tắt lúc 03:09 ở bước ~70.000. `--resume` cũ chỉ nạp trọng số rồi train **mới**: bộ đếm về 0 (lại thêm đủ 100.000 bước), buffer trống, 2.000 bước ngẫu nhiên chạy lại, mốc best về 0 (ghi đè `best_*`), log sang thư mục mới. Model thu được không so được với các lần train khác.
+
+**Cách dùng.**
+```bash
+python train.py --resume_run logs/standalone/<run>                     # chạy tiếp tới num_steps của lần đó
+python train.py --resume_run logs/standalone/<run> --num_steps 150000  # hoặc kéo dài thêm
+```
+Không cần nhắc lại `--mode`, `--seed`, `--target_entropy_ratio`, config: tất cả đọc từ `config_used.yaml` và `model/final/agent_config.json` của lần đó.
+
+**Cách hoạt động.**
+- **Lưu:** sau mỗi lần eval (mỗi `eval_interval` = 5.000 bước, trùng ranh giới episode vì 5.000 chia hết cho M = 100), `save_checkpoint()` ghi `model/final/`: trọng số, optimizer, α, `steps` / `learning_steps` / `episodes` (`training_state.pth`), mốc best của từng cách eval (`agent_config.json`), và **replay buffer** `replay.npz` (chỉ phần có dữ liệu + con trỏ vòng; standalone 100.000 mẫu ≈ 40 MB, frozen_gat ≈ 140 MB; PER lưu thêm priority và β). Buffer ghi ra file tạm rồi mới đổi tên, nên máy tắt giữa lúc ghi không để lại file hỏng.
+- **Nạp** (`BaseAgent.resume`): đọc lại tất cả các thứ trên; mốc roulette / RAN đọc từ `val_reference.csv` (không tính lại); kiểm tra tập train / val hiện tại giống hệt lần đó (pool đổi thì từ chối); loader vẫn kiểm tra registry / objective / reward / φ / GAT như mục 2.2.
+- **Dọn log:** các dòng `train_episodes.csv`, `eval.csv`, `eval_instances.csv` ghi **sau** lần lưu cuối (phần chạy dở trước khi máy tắt) bị cắt, nên log liền mạch không trùng bước; tensorboard mở lại với `purge_step` để bỏ các điểm sau bước đó.
+- **RNG:** reseed theo (seed, bước) để phần còn lại không lặp lại đúng chuỗi instance / action của đầu run. Vì trạng thái RNG lúc ngắt không được lưu, kết quả **không giống từng bit** với lần chạy không bị ngắt, nhưng cùng phân phối; ghi điều này nếu báo cáo một model đã chạy tiếp.
+- **Mất tối đa** phần train sau lần lưu cuối (< 5.000 bước, ~12 phút trên máy người dùng).
+- Checkpoint làm **trước** chức năng này (như lần te0.3 đêm 09–10/12) không có `replay.npz`: vẫn chạy tiếp được, chỉ là buffer bắt đầu trống.
+- Đã kiểm tra (10/12): train 3.000 bước, giết tiến trình ở bước 1.900, chạy tiếp từ bước 1.000 với buffer 1.000 mẫu, cắt 9 dòng log trùng; log cuối liền mạch 100 → 3.000; chạy tiếp lần hai từ 3.000 tới 3.500 cũng đúng.
+
+`--resume <thư mục model>` cũ giữ nguyên nghĩa (chỉ nạp trọng số, train mới), dùng khi muốn khởi tạo từ một model khác.
+
+### 10.6. Quy trình tune entropy: 70.000 bước mỗi giá trị
+
+**Quyết định (10/12/2026):** 4 giá trị target entropy ratio (0,3 / 0,5 / 0,7 / 0,98) mỗi giá trị train **70.000 bước, seed 0** (`--num_steps 70000`); chọn ratio theo `*_best_so_far` trên val (mục 10.1–10.2). Cấu hình được chọn mới train **100.000 bước × 3 seed** (seed 0, 1, 2) cho kết quả cuối.
+
+**Lý do.**
+- Thời gian: 100.000 bước ≈ 3,9 giờ trên máy người dùng → 4 giá trị ≈ 16 giờ; 70.000 bước ≈ 2,7 giờ mỗi giá trị.
+- Lần te0.3 (bị máy tắt ở bước ~70.000) cho thấy % cải thiện trên val gần ổn định từ khoảng bước 35.000–50.000 (argmax 20,9% ở 35.000, 21,2% ở 50.000, 20,3% ở 65.000; stochastic 20,6% / 20,8% / 20,6%). 70.000 bước đủ để so các ratio với nhau.
+- So sánh công bằng: cả 4 ratio cùng ngân sách bước, cùng seed, cùng tập val và mốc roulette / RAN.
+- Lần te0.3 dùng luôn (eval tới bước 65.000; bước 70.000 chưa eval xong khi máy tắt). Ghi chú điều này khi báo cáo bảng tune: te0.3 có ít hơn 1 lần eval.
+
+**Kết quả te0.3 (seed 0, val 40 instance, 100 vòng; roulette 15,9%, RAN 16,4%):**
+
+| Bước | argmax: cải thiện / so roulette | stochastic: cải thiện / so roulette |
+|---|---|---|
+| 5.000 | 15,5% / +0,2% | 16,7% / −1,1% |
+| 25.000 | 19,8% / −4,8% | 18,8% / −3,7% |
+| 50.000 (best cả hai) | 21,2% / −6,6% | 20,8% / −6,2% |
+| 65.000 | 20,3% / −5,5% | 20,6% / −5,9% |

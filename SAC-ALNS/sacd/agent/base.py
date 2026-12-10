@@ -88,7 +88,72 @@ class BaseAgent(ABC):
             self.train_episode()
         if self.steps % self.eval_interval != 0:          # tránh eval 2 lần cùng một bước
             self.evaluate()
-        self.save_models(os.path.join(self.model_dir, 'final'))
+            self.save_checkpoint()
+
+    # ------------------------------------------------------------ chạy tiếp (docs/dsac.md 10.5)
+    def save_checkpoint(self):
+        """model/final = trạng thái mới nhất để chạy tiếp: trọng số, optimizer, α, bộ đếm,
+        mốc best, và replay buffer (replay.npz). Buffer ghi ra file tạm rồi mới đổi tên, để máy
+        tắt giữa lúc ghi không để lại file hỏng."""
+        final = os.path.join(self.model_dir, 'final')
+        self.save_models(final)
+        tmp = os.path.join(final, 'replay_tmp.npz')
+        self.memory.save(tmp)
+        os.replace(tmp, os.path.join(final, 'replay.npz'))
+
+    def resume(self, run_dir):
+        """Chạy tiếp một lần train bị ngắt từ <run_dir>/model/final (lần lưu gần nhất, sau mỗi
+        eval_interval bước): trọng số + optimizer + α, bộ đếm bước / episode / learning step,
+        mốc best của từng cách eval, replay buffer (nếu có); mốc roulette / RAN đọc lại từ
+        val_reference.csv. Các dòng log ghi sau lần lưu đó bị cắt để không trùng; tensorboard
+        bỏ các điểm sau bước đó (purge_step)."""
+        final = os.path.join(run_dir, 'model', 'final')
+        info = self.load_models(final)
+        self.steps = int(info['steps'])
+        self.learning_steps = int(info['learning_steps'])
+        self.episodes = int(info['episodes'])
+        for m, v in (info.get('best_eval_improvement_pct') or {}).items():
+            if m in self.best_eval and v is not None:
+                self.best_eval[m] = float(v)
+        replay = os.path.join(final, 'replay.npz')
+        if os.path.exists(replay):
+            self.memory.load(replay)
+            print(f"Nạp replay buffer: {len(self.memory)} mẫu")
+        else:
+            print("Không có replay.npz (checkpoint làm trước khi có chức năng chạy tiếp): "
+                  "buffer bắt đầu trống, học tiếp khi đủ batch_size mẫu")
+        from sacd.reference import val_reference
+        ref_path = os.path.join(self.log_dir, 'val_reference.csv')
+        if os.path.exists(ref_path):
+            self.reference = val_reference(self.test_env, ref_path)   # đọc lại, không tính lại
+        for name in ('train_episodes.csv', 'eval.csv', 'eval_instances.csv'):
+            self._truncate_csv(os.path.join(self.log_dir, name), self.steps)
+        self.writer.close()
+        self.writer = SummaryWriter(log_dir=self.summary_dir, purge_step=self.steps + 1)
+        # RNG mới theo bước, để phần còn lại không lặp lại đúng chuỗi instance / action đầu run
+        seed = self.seed * 1_000_003 + self.steps
+        torch.manual_seed(seed)
+        np.random.seed(seed % 2**32)
+        self.env.seed(seed)
+        print(f"Chạy tiếp từ bước {self.steps} (episode {self.episodes}) tới {self.num_steps}; best: "
+              + ", ".join(f"{m} {v:.2f}%" for m, v in self.best_eval.items()))
+
+    @staticmethod
+    def _truncate_csv(path, max_steps):
+        if not os.path.exists(path):
+            return
+        with open(path, newline='', encoding='utf-8') as f:
+            rows = list(csv.DictReader(f))
+        if not rows:
+            return
+        keep = [r for r in rows if int(float(r['steps'])) <= max_steps]
+        if len(keep) == len(rows):
+            return
+        with open(path, 'w', newline='', encoding='utf-8') as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(keep)
+        print(f"  {os.path.basename(path)}: bỏ {len(rows) - len(keep)} dòng ghi sau bước {max_steps}")
 
     def is_update(self):
         return self.steps % self.update_interval == 0 \
@@ -160,7 +225,7 @@ class BaseAgent(ABC):
 
             if self.steps % self.eval_interval == 0:
                 self.evaluate()
-                self.save_models(os.path.join(self.model_dir, 'final'))
+                self.save_checkpoint()
 
             if terminated or truncated:
                 break

@@ -9,8 +9,11 @@ Ví dụ (chạy từ thư mục SAC-ALNS):
     python train.py --mode standalone --seed 0
     python train.py --mode standalone --seed 0 --target_entropy_ratio 0.5
     python train.py --mode frozen_gat --gat_checkpoint GAT/checkpoints/gat_v2 --seed 0
+    python train.py --resume_run logs/standalone/<run>          # chạy tiếp lần train bị ngắt
+    python train.py --resume_run logs/standalone/<run> --num_steps 150000   # hoặc kéo dài thêm
 """
 import argparse
+import json
 import os
 from datetime import datetime
 
@@ -52,6 +55,8 @@ def build_state_builder(args, cfg):
 
 
 def run(args):
+    if args.resume_run:
+        return resume_run(args)
     cfg = load_config(args.config)
     if args.instance_dir:
         cfg['data']['instance_dir'] = args.instance_dir
@@ -87,7 +92,50 @@ def run(args):
                       seed=args.seed, frozen_encoder=encoder, **cfg['sac'])
     if args.resume:
         agent.load_models(args.resume)
-        print(f"Loaded weights from {args.resume} (replay buffer starts empty)")
+        print(f"Nạp trọng số từ {args.resume}: đây là lần train MỚI (bộ đếm từ 0, buffer trống). "
+              f"Muốn chạy tiếp lần train bị ngắt thì dùng --resume_run")
+    try:
+        agent.run()
+    finally:
+        agent.close()
+    print(f"Logs and models: {log_dir}")
+
+
+def resume_run(args):
+    """Chạy tiếp một lần train bị ngắt (docs/dsac.md 10.5): dùng lại ĐÚNG config_used.yaml,
+    split, chế độ, seed của lần đó; ghi tiếp vào cùng thư mục log."""
+    log_dir = args.resume_run.rstrip('/\\')
+    with open(os.path.join(log_dir, 'config_used.yaml'), encoding='utf-8') as f:
+        cfg = yaml.load(f, Loader=yaml.SafeLoader)
+    with open(os.path.join(log_dir, 'model', 'final', 'agent_config.json'), encoding='utf-8') as f:
+        saved = json.load(f)
+    mode = cfg.pop('mode')
+    saved_split = cfg.pop('split')
+    gat_ckpt = cfg.pop('gat_checkpoint', None)
+    args.mode, args.seed = mode, int(saved['seed'])
+    args.gat_checkpoint = args.gat_checkpoint or gat_ckpt
+    if args.num_steps:
+        cfg['sac']['num_steps'] = args.num_steps
+
+    instances, split, source = load_or_create_instances(cfg['data'])
+    for part in ('train', 'val'):
+        if list(split[part]) != list(saved_split[part]):
+            raise ValueError(f"Tập {part} hiện tại khác lần train {log_dir} (pool đã đổi?); "
+                             "không chạy tiếp được, hãy train mới")
+    state_builder, encoder = build_state_builder(args, cfg)
+    env = AlnsEnv(instances, split['train'], cfg['env'], cfg['actions'],
+                  cfg['objective'], state_builder, seed=args.seed, search_cfg=cfg['search'],
+                  data_cfg=cfg['data'])
+    test_env = AlnsEnv(instances, split['val'], cfg['env'], cfg['actions'],
+                       cfg['objective'], state_builder, seed=2**31 - 1 - args.seed,
+                       sequential=True, search_cfg=cfg['search'], data_cfg=cfg['data'])
+    agent = SacdAgent(env=env, test_env=test_env, log_dir=log_dir, cuda=args.cuda,
+                      seed=args.seed, frozen_encoder=encoder, **cfg['sac'])
+    agent.resume(log_dir)
+    if agent.steps >= agent.num_steps:
+        print(f"Đã đủ {agent.num_steps} bước; muốn train thêm thì tăng --num_steps")
+        agent.close()
+        return
     try:
         agent.run()
     finally:
@@ -103,7 +151,9 @@ if __name__ == '__main__':
     parser.add_argument('--instance_dir', type=str, default=None)
     parser.add_argument('--num_steps', type=int, default=None)
     parser.add_argument('--resume', type=str, default=None,
-                        help='thư mục model (vd logs/.../model/best) để nạp trọng số')
+                        help='chỉ nạp trọng số từ một thư mục model rồi train MỚI (bộ đếm từ 0)')
+    parser.add_argument('--resume_run', type=str, default=None,
+                        help='chạy tiếp lần train bị ngắt: thư mục log của lần đó (logs/<mode>/<run>)')
     parser.add_argument('--target_entropy_ratio', type=float, default=None,
                         help='ghi đè sac.target_entropy_ratio (tune: 0.3 / 0.5 / 0.7 / 0.98)')
     parser.add_argument('--cuda', action='store_true')
