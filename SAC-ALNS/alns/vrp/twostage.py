@@ -476,9 +476,43 @@ def stage1_cached(data, cfg, iid, cache, path=None):
     return start, sinfo
 
 
+def load_real_days(cfg, data_root, days=None):
+    """8 ngày thật đã chuẩn bị theo contract (chia phần D20, site D28). Trả (real, orig_days):
+    real[iid] = data dùng để giải, orig_days[iid] = dữ liệu trước khi chia phần (để kiểm tra giao đủ)."""
+    from .instances import prepare
+    from .real_instances import Library
+    lib = Library(data_root)
+    orig_days = lib.load_real_days()
+    real = {k: prepare(lib, v, cfg["data"]) for k, v in orig_days.items()}
+    if days:
+        real = {k: v for k, v in real.items() if k[len("real_"):] in days}
+    return real, orig_days
+
+
+def run_days(cfg, real, orig_days, files, selector_name="roulette", seeds=1, seed_start=0,
+             stage1_path=None):
+    """Baseline trên các ngày thật: giai đoạn 1 một lần mỗi ngày (cache `stage1_path`, D26), rồi
+    giai đoạn 2 cho seed_start … seed_start + seeds − 1; mỗi lần chạy ghi ngay vào `files` (OutputFiles).
+    Dùng chung cho `main` và phân tích độ nhạy (sen_anl/run.py)."""
+    cache = open_stage1_cache(stage1_path, cfg)
+    for iid, data in real.items():
+        start, sinfo = stage1_cached(data, cfg, iid, cache, stage1_path)
+        for seed in range(seed_start, seed_start + seeds):
+            print(f"== {iid} seed {seed}: giai đoạn 2 tối đa "
+                  f"{cfg['search']['stage2']['iterations']} vòng", flush=True)
+            selector = SELECTORS[selector_name](ActionRegistry.from_config(cfg["actions"]),
+                                                cfg["search"]["roulette"])
+            best, info, details = solve(data, cfg, seed, start=start, start_info=sinfo,
+                                        selector=selector)
+            files.add_run(iid, data, cfg, seed, best.routes, info, details, orig=orig_days[iid])
+            print(f"{iid} seed {seed}: N {info['N0']} -> {info['N']} (lb {info['lb']}), "
+                  f"tách {info['splits']}, {info['km']} km, OT {info['overtime']} phút, "
+                  f"giai đoạn 2 {info['iters_stage2']} vòng ({info['stop_reason_stage2']}), "
+                  f"{info['sec']} s", flush=True)
+
+
 def main():
     from .contract import load_config
-    from .real_instances import Library
     ap = argparse.ArgumentParser(description="Baseline roulette ALNS hai giai đoạn trên ngày thật")
     ap.add_argument("--config", default=os.path.join("config", "alns_contract.yaml"))
     ap.add_argument("--data", default=os.path.join("..", "Data", "Transcational Data"))
@@ -510,29 +544,10 @@ def main():
         instances, _, _ = load_or_create_instances(cfg["data"])
         build_stage1_cache(instances, cfg, path=a.stage1_cache, workers=a.workers)
         return
-    from .instances import prepare
     from . import outputs
-    lib = Library(a.data)
-    orig_days = lib.load_real_days()
-    real = {k: prepare(lib, v, cfg["data"]) for k, v in orig_days.items()}
-    if a.days:
-        real = {k: v for k, v in real.items() if k[len("real_"):] in a.days}
+    real, orig_days = load_real_days(cfg, a.data, a.days)
     files = outputs.OutputFiles(a.out_dir or outputs.default_out_dir(a.name), a.selector, cfg)
-    cache = open_stage1_cache(a.save_stage1, cfg)
-    for iid, data in real.items():
-        start, sinfo = stage1_cached(data, cfg, iid, cache, a.save_stage1)
-        for seed in range(a.seed_start, a.seed_start + a.seeds):
-            print(f"== {iid} seed {seed}: giai đoạn 2 tối đa "
-                  f"{cfg['search']['stage2']['iterations']} vòng", flush=True)
-            selector = SELECTORS[a.selector](ActionRegistry.from_config(cfg["actions"]),
-                                             cfg["search"]["roulette"])
-            best, info, details = solve(data, cfg, seed, start=start, start_info=sinfo,
-                                        selector=selector)
-            files.add_run(iid, data, cfg, seed, best.routes, info, details, orig=orig_days[iid])
-            print(f"{iid} seed {seed}: N {info['N0']} -> {info['N']} (lb {info['lb']}), "
-                  f"tách {info['splits']}, {info['km']} km, OT {info['overtime']} phút, "
-                  f"giai đoạn 2 {info['iters_stage2']} vòng ({info['stop_reason_stage2']}), "
-                  f"{info['sec']} s", flush=True)
+    run_days(cfg, real, orig_days, files, a.selector, a.seeds, a.seed_start, a.save_stage1)
     print(f"Đã ghi vào {files.out_dir}")
 
 

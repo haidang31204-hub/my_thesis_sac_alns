@@ -1,0 +1,1517 @@
+{
+ "meta": {
+  "instance": "real_19.09.2026",
+  "day": "19.09.2026",
+  "weekday": "Thứ 7",
+  "method": "roulette",
+  "seed": 3,
+  "n": 83,
+  "contract_id": "b388803c4c6fffe1|v17_s20_d1_ot0.5_g2000|cap720|part0.5|sitepoint_id|fit17.09,18.09,21.09,22.09,24.09",
+  "finished": "2026-12-08 15:49:27",
+  "environment": {
+   "git_commit": "7cc608079671e2467bdeed09ee22d93d3d3a262f",
+   "git_dirty": false,
+   "python": "3.11.16",
+   "numpy": "2.4.6",
+   "platform": "Windows-10-10.0.26300-SP0",
+   "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+   "cpu_count": 12,
+   "started": "2026-12-08 15:02:21",
+   "command": "C:\\Users\\oncem\\OneDrive\\Tài liệu\\Obsidian Vault\\Thesis\\Thesis\\Thesis code\\SAC-ALNS\\alns\\vrp\\twostage.py --seeds 5 --name baseline_A --days 21.09.2026 17.09.2026 19.09.2026"
+  }
+ },
+ "summary": {
+  "instance": "real_19.09.2026",
+  "day": "19.09.2026",
+  "weekday": "Thứ 7",
+  "method": "roulette",
+  "seed": 3,
+  "n": 83,
+  "held_out": true,
+  "N0": 9,
+  "N_star": 8,
+  "lb": 8,
+  "N": 8,
+  "iters_stage1": 2,
+  "sec_stage1": 0.03,
+  "stage1_cached": true,
+  "stop_reason_stage1": "lb",
+  "iters_stage2": 10779,
+  "sec_stage2": 108.37,
+  "stop_reason_stage2": "no_improve",
+  "splits_stage1": 5,
+  "km_stage1": 588.8,
+  "overtime_stage1": 0.0,
+  "F_stage1": 688.8,
+  "splits_min": 0,
+  "splits": 1,
+  "splits_opt": 1,
+  "km": 555.01,
+  "overtime": 0.0,
+  "F": 575.01,
+  "improvement_pct": 16.52,
+  "n_routes_over_480": 0,
+  "max_duration": 249.43,
+  "valid": true,
+  "valid_msg": "ok",
+  "sec": 108.37,
+  "contract_id": "b388803c4c6fffe1|v17_s20_d1_ot0.5_g2000|cap720|part0.5|sitepoint_id|fit17.09,18.09,21.09,22.09,24.09",
+  "git_commit": "7cc608079671",
+  "git_dirty": false
+ },
+ "stage1": {
+  "info": {
+   "N0": 9,
+   "N_star": 8,
+   "lb": 8,
+   "iters_stage1": 2,
+   "sec_stage1": 0.03,
+   "T0": 42.05797216494804,
+   "stop_reason_stage1": "lb"
+  },
+  "trace": [
+   {
+    "n_routes_try": 8,
+    "iters": 2,
+    "iter_end": 2,
+    "bank_start": 5,
+    "bank_end": 0,
+    "success": true,
+    "stop": "bank_empty",
+    "sec": 0.01
+   }
+  ],
+  "operators": {
+   "destroy": {
+    "random_customer_removal": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "random_route_removal": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "string_removal": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "worst_removal": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "sequence_removal": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "related_removal": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    }
+   },
+   "repair": {
+    "greedy_repair": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "criticality_repair": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "regret_repair": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    }
+   },
+   "degree": {
+    "0.1": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "0.2": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "0.3": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    },
+    "0.4": {
+     "uses": 0,
+     "best": 0,
+     "better": 0,
+     "accepted": 0,
+     "rejected": 0,
+     "failed": 0
+    }
+   }
+  }
+ },
+ "stage2": {
+  "trace": [
+   {
+    "iter": 1,
+    "F_current": 670.719,
+    "F_best": 670.719,
+    "T": 42.0475,
+    "sec": 0.01,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 0
+   },
+   {
+    "iter": 100,
+    "F_current": 626.458,
+    "F_best": 626.458,
+    "T": 41.0254,
+    "sec": 1.655,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 11
+   },
+   {
+    "iter": 200,
+    "F_current": 615.056,
+    "F_best": 610.029,
+    "T": 40.0181,
+    "sec": 3.303,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 12
+   },
+   {
+    "iter": 300,
+    "F_current": 749.27,
+    "F_best": 610.029,
+    "T": 39.0356,
+    "sec": 4.901,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 400,
+    "F_current": 701.145,
+    "F_best": 610.029,
+    "T": 38.0772,
+    "sec": 6.406,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 500,
+    "F_current": 732.21,
+    "F_best": 610.029,
+    "T": 37.1423,
+    "sec": 8.129,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 600,
+    "F_current": 786.981,
+    "F_best": 610.029,
+    "T": 36.2304,
+    "sec": 9.816,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 700,
+    "F_current": 806.625,
+    "F_best": 610.029,
+    "T": 35.3409,
+    "sec": 11.5,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 800,
+    "F_current": 739.269,
+    "F_best": 610.029,
+    "T": 34.4732,
+    "sec": 13.004,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 900,
+    "F_current": 883.985,
+    "F_best": 610.029,
+    "T": 33.6268,
+    "sec": 13.843,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 1000,
+    "F_current": 631.969,
+    "F_best": 610.029,
+    "T": 32.8012,
+    "sec": 14.629,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 1100,
+    "F_current": 760.802,
+    "F_best": 610.029,
+    "T": 31.9958,
+    "sec": 15.511,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 1200,
+    "F_current": 778.783,
+    "F_best": 610.029,
+    "T": 31.2103,
+    "sec": 16.457,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 11
+   },
+   {
+    "iter": 1300,
+    "F_current": 686.583,
+    "F_best": 610.029,
+    "T": 30.444,
+    "sec": 17.312,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 1400,
+    "F_current": 637.12,
+    "F_best": 610.029,
+    "T": 29.6966,
+    "sec": 18.232,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 1500,
+    "F_current": 661.765,
+    "F_best": 610.029,
+    "T": 28.9674,
+    "sec": 19.025,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 1600,
+    "F_current": 628.676,
+    "F_best": 610.029,
+    "T": 28.2562,
+    "sec": 19.933,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 1700,
+    "F_current": 603.643,
+    "F_best": 601.602,
+    "T": 27.5625,
+    "sec": 20.798,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 1800,
+    "F_current": 652.273,
+    "F_best": 601.602,
+    "T": 26.8858,
+    "sec": 21.732,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 1900,
+    "F_current": 612.145,
+    "F_best": 601.602,
+    "T": 26.2257,
+    "sec": 22.907,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 2000,
+    "F_current": 651.62,
+    "F_best": 601.602,
+    "T": 25.5818,
+    "sec": 23.974,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 2100,
+    "F_current": 699.921,
+    "F_best": 601.602,
+    "T": 24.9537,
+    "sec": 24.787,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 2200,
+    "F_current": 714.849,
+    "F_best": 601.602,
+    "T": 24.341,
+    "sec": 25.621,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 11
+   },
+   {
+    "iter": 2300,
+    "F_current": 689.446,
+    "F_best": 601.602,
+    "T": 23.7434,
+    "sec": 26.737,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 2400,
+    "F_current": 730.572,
+    "F_best": 601.602,
+    "T": 23.1605,
+    "sec": 27.782,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 2500,
+    "F_current": 719.569,
+    "F_best": 601.602,
+    "T": 22.5918,
+    "sec": 28.595,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 2600,
+    "F_current": 676.006,
+    "F_best": 601.602,
+    "T": 22.0372,
+    "sec": 29.473,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 2700,
+    "F_current": 665.484,
+    "F_best": 601.602,
+    "T": 21.4961,
+    "sec": 30.401,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 2800,
+    "F_current": 606.594,
+    "F_best": 601.602,
+    "T": 20.9683,
+    "sec": 31.332,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 2900,
+    "F_current": 611.348,
+    "F_best": 601.602,
+    "T": 20.4535,
+    "sec": 32.242,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 11
+   },
+   {
+    "iter": 3000,
+    "F_current": 607.492,
+    "F_best": 601.602,
+    "T": 19.9513,
+    "sec": 33.124,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 3100,
+    "F_current": 610.693,
+    "F_best": 601.602,
+    "T": 19.4615,
+    "sec": 34.161,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 3200,
+    "F_current": 606.322,
+    "F_best": 601.602,
+    "T": 18.9837,
+    "sec": 35.187,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 3300,
+    "F_current": 609.92,
+    "F_best": 601.602,
+    "T": 18.5176,
+    "sec": 36.017,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 3400,
+    "F_current": 585.542,
+    "F_best": 585.542,
+    "T": 18.0629,
+    "sec": 36.903,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 3500,
+    "F_current": 648.877,
+    "F_best": 585.542,
+    "T": 17.6195,
+    "sec": 37.822,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 3600,
+    "F_current": 607.907,
+    "F_best": 585.542,
+    "T": 17.1869,
+    "sec": 38.71,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 3700,
+    "F_current": 605.487,
+    "F_best": 582.416,
+    "T": 16.7649,
+    "sec": 39.659,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 3800,
+    "F_current": 614.658,
+    "F_best": 582.416,
+    "T": 16.3533,
+    "sec": 40.806,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 3900,
+    "F_current": 611.938,
+    "F_best": 582.416,
+    "T": 15.9518,
+    "sec": 41.732,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 4000,
+    "F_current": 612.168,
+    "F_best": 582.416,
+    "T": 15.5601,
+    "sec": 42.616,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 4100,
+    "F_current": 617.194,
+    "F_best": 582.416,
+    "T": 15.1781,
+    "sec": 43.544,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 4200,
+    "F_current": 593.045,
+    "F_best": 582.416,
+    "T": 14.8054,
+    "sec": 44.473,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 4300,
+    "F_current": 634.742,
+    "F_best": 582.416,
+    "T": 14.4419,
+    "sec": 45.476,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 4400,
+    "F_current": 635.269,
+    "F_best": 582.416,
+    "T": 14.0874,
+    "sec": 46.409,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 4500,
+    "F_current": 591.467,
+    "F_best": 582.416,
+    "T": 13.7415,
+    "sec": 47.373,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 4600,
+    "F_current": 591.749,
+    "F_best": 582.416,
+    "T": 13.4041,
+    "sec": 48.39,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 4700,
+    "F_current": 596.649,
+    "F_best": 582.416,
+    "T": 13.075,
+    "sec": 49.327,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 4800,
+    "F_current": 596.879,
+    "F_best": 582.416,
+    "T": 12.754,
+    "sec": 50.287,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 4900,
+    "F_current": 583.962,
+    "F_best": 582.416,
+    "T": 12.4409,
+    "sec": 51.356,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 5000,
+    "F_current": 577.077,
+    "F_best": 577.077,
+    "T": 12.1354,
+    "sec": 52.261,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 5100,
+    "F_current": 582.104,
+    "F_best": 577.077,
+    "T": 11.8375,
+    "sec": 53.355,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 5200,
+    "F_current": 601.46,
+    "F_best": 577.077,
+    "T": 11.5468,
+    "sec": 54.484,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 5300,
+    "F_current": 579.158,
+    "F_best": 577.077,
+    "T": 11.2633,
+    "sec": 55.458,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 5400,
+    "F_current": 579.158,
+    "F_best": 577.077,
+    "T": 10.9868,
+    "sec": 56.339,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 5500,
+    "F_current": 582.104,
+    "F_best": 577.077,
+    "T": 10.717,
+    "sec": 57.219,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 5600,
+    "F_current": 576.568,
+    "F_best": 576.568,
+    "T": 10.4539,
+    "sec": 58.122,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 5700,
+    "F_current": 581.539,
+    "F_best": 576.05,
+    "T": 10.1973,
+    "sec": 59.04,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 5800,
+    "F_current": 578.291,
+    "F_best": 575.009,
+    "T": 9.9469,
+    "sec": 60.114,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 5900,
+    "F_current": 578.423,
+    "F_best": 575.009,
+    "T": 9.7027,
+    "sec": 61.156,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 6000,
+    "F_current": 577.419,
+    "F_best": 575.009,
+    "T": 9.4645,
+    "sec": 62.149,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 6100,
+    "F_current": 582.057,
+    "F_best": 575.009,
+    "T": 9.2321,
+    "sec": 63.142,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 11
+   },
+   {
+    "iter": 6200,
+    "F_current": 576.568,
+    "F_best": 575.009,
+    "T": 9.0054,
+    "sec": 64.188,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 1
+   },
+   {
+    "iter": 6300,
+    "F_current": 576.568,
+    "F_best": 575.009,
+    "T": 8.7843,
+    "sec": 65.18,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 6400,
+    "F_current": 596.568,
+    "F_best": 575.009,
+    "T": 8.5686,
+    "sec": 66.181,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 6500,
+    "F_current": 621.016,
+    "F_best": 575.009,
+    "T": 8.3583,
+    "sec": 67.036,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 6600,
+    "F_current": 608.956,
+    "F_best": 575.009,
+    "T": 8.1531,
+    "sec": 67.87,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 6700,
+    "F_current": 580.036,
+    "F_best": 575.009,
+    "T": 7.9529,
+    "sec": 68.882,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 6800,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 7.7576,
+    "sec": 69.791,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 6900,
+    "F_current": 595.991,
+    "F_best": 575.009,
+    "T": 7.5672,
+    "sec": 70.803,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 7000,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 7.3814,
+    "sec": 71.685,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 1
+   },
+   {
+    "iter": 7100,
+    "F_current": 581.683,
+    "F_best": 575.009,
+    "T": 7.2001,
+    "sec": 72.636,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 7200,
+    "F_current": 576.05,
+    "F_best": 575.009,
+    "T": 7.0234,
+    "sec": 73.658,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 7300,
+    "F_current": 582.446,
+    "F_best": 575.009,
+    "T": 6.8509,
+    "sec": 74.786,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 7400,
+    "F_current": 597.09,
+    "F_best": 575.009,
+    "T": 6.6827,
+    "sec": 75.985,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 7500,
+    "F_current": 600.499,
+    "F_best": 575.009,
+    "T": 6.5186,
+    "sec": 76.853,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 7600,
+    "F_current": 576.05,
+    "F_best": 575.009,
+    "T": 6.3586,
+    "sec": 77.861,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 7700,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 6.2025,
+    "sec": 78.879,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 7800,
+    "F_current": 607.916,
+    "F_best": 575.009,
+    "T": 6.0502,
+    "sec": 79.716,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 7900,
+    "F_current": 612.162,
+    "F_best": 575.009,
+    "T": 5.9017,
+    "sec": 80.673,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 10
+   },
+   {
+    "iter": 8000,
+    "F_current": 594.728,
+    "F_best": 575.009,
+    "T": 5.7568,
+    "sec": 81.74,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 8100,
+    "F_current": 600.217,
+    "F_best": 575.009,
+    "T": 5.6154,
+    "sec": 82.874,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 8200,
+    "F_current": 599.1,
+    "F_best": 575.009,
+    "T": 5.4775,
+    "sec": 83.913,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 8300,
+    "F_current": 594.728,
+    "F_best": 575.009,
+    "T": 5.3431,
+    "sec": 84.812,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 8400,
+    "F_current": 594.728,
+    "F_best": 575.009,
+    "T": 5.2119,
+    "sec": 85.863,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 8500,
+    "F_current": 594.728,
+    "F_best": 575.009,
+    "T": 5.0839,
+    "sec": 86.991,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 8600,
+    "F_current": 576.05,
+    "F_best": 575.009,
+    "T": 4.9591,
+    "sec": 88.15,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 8700,
+    "F_current": 577.09,
+    "F_best": 575.009,
+    "T": 4.8373,
+    "sec": 89.058,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 8800,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 4.7186,
+    "sec": 90.147,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 9
+   },
+   {
+    "iter": 8900,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 4.6027,
+    "sec": 91.095,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 9000,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 4.4897,
+    "sec": 91.947,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 5
+   },
+   {
+    "iter": 9100,
+    "F_current": 597.919,
+    "F_best": 575.009,
+    "T": 4.3795,
+    "sec": 92.925,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 9200,
+    "F_current": 594.973,
+    "F_best": 575.009,
+    "T": 4.272,
+    "sec": 93.864,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 9300,
+    "F_current": 589.949,
+    "F_best": 575.009,
+    "T": 4.1671,
+    "sec": 94.798,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 4
+   },
+   {
+    "iter": 9400,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 4.0648,
+    "sec": 95.599,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 9500,
+    "F_current": 577.911,
+    "F_best": 575.009,
+    "T": 3.965,
+    "sec": 96.431,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 9600,
+    "F_current": 577.064,
+    "F_best": 575.009,
+    "T": 3.8676,
+    "sec": 97.438,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 9700,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 3.7727,
+    "sec": 98.549,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 9800,
+    "F_current": 579.458,
+    "F_best": 575.009,
+    "T": 3.68,
+    "sec": 99.375,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 9900,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 3.5897,
+    "sec": 100.286,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 10000,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 3.5015,
+    "sec": 101.095,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 10100,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 3.4156,
+    "sec": 102.07,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 8
+   },
+   {
+    "iter": 10200,
+    "F_current": 580.036,
+    "F_best": 575.009,
+    "T": 3.3317,
+    "sec": 102.975,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 1
+   },
+   {
+    "iter": 10300,
+    "F_current": 576.05,
+    "F_best": 575.009,
+    "T": 3.2499,
+    "sec": 103.74,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   },
+   {
+    "iter": 10400,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 3.1701,
+    "sec": 104.775,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 7
+   },
+   {
+    "iter": 10500,
+    "F_current": 575.009,
+    "F_best": 575.009,
+    "T": 3.0923,
+    "sec": 105.667,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 3
+   },
+   {
+    "iter": 10600,
+    "F_current": 579.458,
+    "F_best": 575.009,
+    "T": 3.0164,
+    "sec": 106.651,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 2
+   },
+   {
+    "iter": 10700,
+    "F_current": 580.499,
+    "F_best": 575.009,
+    "T": 2.9423,
+    "sec": 107.608,
+    "n_routes": 8,
+    "bank": 0,
+    "fails": 6
+   }
+  ],
+  "operators": {
+   "destroy": {
+    "random_customer_removal": {
+     "uses": 1505,
+     "best": 2,
+     "better": 134,
+     "accepted": 909,
+     "rejected": 384,
+     "failed": 76
+    },
+    "random_route_removal": {
+     "uses": 968,
+     "best": 1,
+     "better": 39,
+     "accepted": 150,
+     "rejected": 737,
+     "failed": 41
+    },
+    "string_removal": {
+     "uses": 1976,
+     "best": 4,
+     "better": 171,
+     "accepted": 725,
+     "rejected": 943,
+     "failed": 133
+    },
+    "worst_removal": {
+     "uses": 4566,
+     "best": 12,
+     "better": 866,
+     "accepted": 1826,
+     "rejected": 1616,
+     "failed": 246
+    },
+    "sequence_removal": {
+     "uses": 519,
+     "best": 1,
+     "better": 23,
+     "accepted": 106,
+     "rejected": 322,
+     "failed": 67
+    },
+    "related_removal": {
+     "uses": 1245,
+     "best": 1,
+     "better": 84,
+     "accepted": 509,
+     "rejected": 551,
+     "failed": 100
+    }
+   },
+   "repair": {
+    "greedy_repair": {
+     "uses": 3383,
+     "best": 4,
+     "better": 324,
+     "accepted": 1129,
+     "rejected": 1629,
+     "failed": 297
+    },
+    "criticality_repair": {
+     "uses": 3012,
+     "best": 9,
+     "better": 410,
+     "accepted": 1107,
+     "rejected": 1303,
+     "failed": 183
+    },
+    "regret_repair": {
+     "uses": 4384,
+     "best": 8,
+     "better": 583,
+     "accepted": 1989,
+     "rejected": 1621,
+     "failed": 183
+    }
+   },
+   "degree": {
+    "0.1": {
+     "uses": 2629,
+     "best": 8,
+     "better": 356,
+     "accepted": 1846,
+     "rejected": 390,
+     "failed": 29
+    },
+    "0.2": {
+     "uses": 2711,
+     "best": 4,
+     "better": 421,
+     "accepted": 1214,
+     "rejected": 1008,
+     "failed": 64
+    },
+    "0.3": {
+     "uses": 2754,
+     "best": 5,
+     "better": 384,
+     "accepted": 787,
+     "rejected": 1452,
+     "failed": 126
+    },
+    "0.4": {
+     "uses": 2685,
+     "best": 4,
+     "better": 156,
+     "accepted": 378,
+     "rejected": 1703,
+     "failed": 444
+    }
+   }
+  },
+  "roulette_weights": {
+   "destroy": {
+    "random_customer_removal": 0.4171,
+    "random_route_removal": 0.4205,
+    "string_removal": 0.8349,
+    "worst_removal": 2.8562,
+    "sequence_removal": 0.0226,
+    "related_removal": 0.3603
+   },
+   "repair": {
+    "greedy_repair": 1.9724,
+    "criticality_repair": 1.3285,
+    "regret_repair": 2.114
+   }
+  },
+  "final_parts": {
+   "n_vehicles": 8,
+   "splits": 1,
+   "distance": 555.009,
+   "overtime": 0.0,
+   "bank": 0,
+   "objective": 575.009
+  }
+ },
+ "routes": [
+  [
+   30,
+   28,
+   27,
+   26,
+   25,
+   29,
+   53,
+   54,
+   55,
+   52,
+   51,
+   21,
+   22
+  ],
+  [
+   70,
+   72,
+   69,
+   71,
+   61,
+   62,
+   63,
+   64,
+   45,
+   43,
+   44,
+   42,
+   41
+  ],
+  [
+   79,
+   81,
+   80,
+   67,
+   66,
+   65,
+   68,
+   35,
+   31,
+   32,
+   34,
+   33,
+   49,
+   46,
+   47,
+   50,
+   48
+  ],
+  [
+   78,
+   76,
+   77,
+   12,
+   11,
+   9,
+   7,
+   8,
+   10
+  ],
+  [
+   17,
+   14,
+   15,
+   13,
+   18,
+   16,
+   57,
+   56,
+   59,
+   58
+  ],
+  [
+   5,
+   6,
+   4,
+   1,
+   2,
+   3
+  ],
+  [
+   38,
+   39,
+   37,
+   40,
+   36,
+   23,
+   19,
+   20,
+   24
+  ],
+  [
+   83,
+   60,
+   74,
+   75,
+   82,
+   73
+  ]
+ ]
+}

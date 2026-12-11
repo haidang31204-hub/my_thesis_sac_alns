@@ -194,8 +194,17 @@ def pretrain(cfg):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=os.path.join("GAT", "config.yaml"))
+    parser.add_argument("--data", default=None, help="ghi đè collect.output (file dữ liệu đã thu)")
+    parser.add_argument("--checkpoint_dir", default=None, help="ghi đè pretrain.checkpoint_dir")
+    parser.add_argument("--epochs", type=int, default=None, help="ghi đè pretrain.epochs")
     args = parser.parse_args()
     cfg = load_config(args.config)
+    if args.data is not None:
+        cfg["collect"]["output"] = args.data
+    if args.checkpoint_dir is not None:
+        cfg["pretrain"]["checkpoint_dir"] = args.checkpoint_dir
+    if args.epochs is not None:
+        cfg["pretrain"]["epochs"] = args.epochs
     pretrain(cfg)
 
 

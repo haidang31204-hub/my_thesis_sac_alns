@@ -4,3 +4,9 @@ __pycache__/
 *.log
 *.out
 data/
+GAT/checkpoints/
+# kết quả vẽ của Visualize (không phải code)
+Visualize/maps/
+Visualize/charts/
+Visualize/cache/
+sen_anl/*.pkl

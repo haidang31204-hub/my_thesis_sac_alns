@@ -13,6 +13,7 @@ collect:
   record_every: 5
   probes_per_state: 6         # số action thử (trên bản sao, RNG riêng) cho mỗi state
   splits: [train, val]        # không thu 8 ngày thật (test); pretrain chỉ dùng train/val
+  per_scenario: null          # mẫu phân tầng: tối đa k instance TRAIN mỗi kịch bản (pilot: 30); val luôn đủ
   workers: 1                  # số tiến trình song song (mỗi tiến trình một instance)
   seed: 0
   stage1_cache: data/stage1_cache.pkl   # nghiệm giai đoạn 1 tính sẵn; không có thì tính khi thu

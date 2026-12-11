@@ -1,0 +1,11 @@
+{
+ "git_commit": "139ae54718cc22b8ef59a1f65d5c8c0d38c9f5c3",
+ "git_dirty": true,
+ "python": "3.11.16",
+ "numpy": "2.4.6",
+ "platform": "Windows-10-10.0.26300-SP0",
+ "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+ "cpu_count": 12,
+ "started": "2026-12-12 01:00:34",
+ "command": "C:\\Users\\oncem\\OneDrive\\Tài liệu\\Obsidian Vault\\Thesis\\Thesis\\Thesis code\\SAC-ALNS\\sen_anl\\run.py --c_ot 0.1 --seeds 5"
+}

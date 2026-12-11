@@ -1,0 +1,82 @@
+data:
+  pool: data/pool.json
+  library_root: ../Data/Transcational Data
+  pool_size:
+    train: 300
+    val: 40
+  split_mode: prefix
+  max_route_duration: 720
+  split_min_part_m3: 0.5
+  pool_fit_days:
+  - 17.09.2026
+  - 18.09.2026
+  - 21.09.2026
+  - 22.09.2026
+  - 24.09.2026
+  site_key: point_id
+  instance_dir: null
+  generate:
+    num_instances: 30
+    dimension: 21
+    capacity: 20
+    max_demand: 8
+    min_window_width: 2
+    max_window_width: 8
+    max_travel_time: 48
+  split:
+    train: 0.7
+    val: 0.15
+    test: 0.15
+  seed: 0
+actions:
+  destroy:
+  - random_customer_removal
+  - random_route_removal
+  - string_removal
+  - worst_removal
+  - sequence_removal
+  - related_removal
+  repair:
+  - greedy_repair
+  - criticality_repair
+  - regret_repair
+  degrees:
+  - 0.1
+  - 0.2
+  - 0.3
+  - 0.4
+  repair_max_tries: 1
+  max_remove: 100
+  max_vehicles: null
+objective:
+  id: v17_s20_d1_ot0.1_g2000
+  split: 20.0
+  distance: 1.0
+  overtime: 0.1
+  overtime_after: 480
+  gamma: 2000.0
+search:
+  stage1:
+    phi: 25000
+    tau: 2000
+    min_bank: 0
+    cooling: auto
+    end_temp_frac: 0.002
+  stage2:
+    iterations: 25000
+    cooling: auto
+    end_temp_frac: 0.002
+    no_improve: 5000
+    time_limit_sec: null
+  trace_every: 100
+  start_temp:
+    worse_pct: 0.05
+    accept_prob: 0.5
+  roulette:
+    scores:
+    - 33
+    - 9
+    - 13
+    reaction: 0.1
+    segment: 100
+  log_every: 1000

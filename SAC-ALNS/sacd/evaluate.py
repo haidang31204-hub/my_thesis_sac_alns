@@ -47,11 +47,13 @@ def main():
     ap = argparse.ArgumentParser(description="Đánh giá DSAC trên ngày thật, cùng vòng lặp với baseline")
     ap.add_argument("--config", default=os.path.join("config", "sacd.yaml"))
     ap.add_argument("--mode", choices=["standalone", "frozen_gat"], default="standalone")
-    ap.add_argument("--checkpoint", required=True, help="thư mục model, vd logs/standalone/<run>/model/best")
+    ap.add_argument("--checkpoint", required=True, help="thư mục model, vd logs/standalone/<run>/model/best_stochastic")
     ap.add_argument("--gat_checkpoint", default=None)
     ap.add_argument("--data", default=os.path.join("..", "Data", "Transcational Data"))
     ap.add_argument("--days", nargs="*", default=None)
     ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("--seed_start", type=int, default=0,
+                    help="seed đầu tiên; chạy seed seed_start .. seed_start+seeds-1 (chạy bù seed thiếu)")
     ap.add_argument("--iters", type=int, default=None, help="số vòng giai đoạn 2 (mặc định theo contract)")
     ap.add_argument("--stochastic", action="store_true", help="lấy mẫu action thay vì chọn argmax")
     ap.add_argument("--stage1_cache", default=os.path.join("data", "stage1_cache.pkl"))
@@ -92,7 +94,7 @@ def main():
     reg = ActionRegistry.from_config(cfg["actions"])
     for iid, data in real.items():
         start, sinfo = twostage.stage1_cached(data, contract, iid, cache, a.stage1_cache)
-        for seed in range(a.seeds):
+        for seed in range(a.seed_start, a.seed_start + a.seeds):
             torch.manual_seed(seed)
             bridge = OperatorBridge(data, reg, cfg["actions"]["repair_max_tries"],
                                     cfg["actions"]["max_vehicles"], cfg["actions"].get("max_remove"),

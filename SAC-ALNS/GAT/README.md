@@ -25,9 +25,23 @@ python -m GAT.collect --config GAT/config.yaml --workers 6
 # 2) Pretrain encoder + auxiliary heads -> GAT/checkpoints/gat_v2/
 python -m GAT.pretrain --config GAT/config.yaml
 
+# Pilot (khoảng 3-4 giờ): 30 instance train mỗi kịch bản + đủ 40 val, bỏ độ sâu 15.000
+python -m GAT.collect --per_scenario 30 --depths 0 100 1000 5000 --workers 6 --output GAT/data/gat_pilot.pkl
+python -m GAT.pretrain --data GAT/data/gat_pilot.pkl --checkpoint_dir GAT/checkpoints/gat_pilot
+
 # Kiểm tra nhanh: 2 instance mỗi split, độ sâu tới 1.000 vòng, file riêng (~2 phút với 2 tiến trình)
 python -m GAT.collect --limit 2 --depths 0 100 1000 --workers 2 --output GAT/data/smoke.pkl
 ```
+
+**Lưu dần / chạy tiếp:** mỗi instance thu xong được ghi vào `<output>_parts/<instance>.pkl` kèm chữ ký cấu hình
+(contract_id, số state, số probe, seed, tham số SA / roulette), danh sách độ sâu đã có và **ảnh chụp quỹ đạo** ngay sau
+độ sâu cuối (nghiệm hiện tại / tốt nhất, T, Roulette, hai RNG).
+- Dừng giữa chừng rồi chạy lại đúng lệnh cũ: chỉ thu các instance còn thiếu.
+- Thêm độ sâu lớn hơn (vd pilot `0 100 1000 5000` rồi sau thêm `15000`): chạy tiếp từ ảnh chụp ở vòng ~5.016, không
+  chạy lại 5.000 vòng đầu; kết quả giống hệt chạy một lần từ 0 tới 15.000 (đã kiểm tra). Phải dùng cùng `--output`.
+- Thêm độ sâu nằm giữa (vd 2.000 khi đã có tới 5.000) hoặc đổi tham số khác: instance được thu lại từ vòng 0.
+**Chọn mẫu:** `--limit N` lấy N instance đầu danh sách (xếp theo kịch bản, chỉ dùng để thử nhanh); muốn tập nhỏ đại
+diện thì dùng `--per_scenario k` (mẫu phân tầng theo kịch bản ngay_thuong / vua / song_ban_le, seed `collect.seed`).
 
 Nên tính sẵn giai đoạn 1 cho pool trước (`python -m alns.vrp.twostage --stage1_cache data/stage1_cache.pkl`);
 không có cache thì mỗi instance tốn ~40 s cho giai đoạn 1.
@@ -81,6 +95,8 @@ không chạy encoder lại (`n_calls` / `n_embed` để đo). Kết quả giố
 | 25/09 | 229 | 28 | 44 → 15 ms | 1,3 → 0,23 MB | 0,12 ms |
 | 23/09 | 638 | 20 | 249 → 19 ms | 9,8 → 0,45 MB | 0,22 ms |
 
+Kế hoạch so sánh frozen_gat vs standalone và lập luận pilot: `docs/gat.md` mục So sánh.
+
 ## Giới hạn hiện tại (cần biết khi đọc kết quả)
 
 1. **Nhãn feasibility ít thông tin.** Giai đoạn 2 khóa số xe ở N\* nên có thất bại thật, nhưng tỷ lệ khả thi vẫn cao
@@ -90,9 +106,10 @@ không chạy encoder lại (`n_calls` / `n_embed` để đo). Kết quả giố
    15.000 vòng; chỉ pool train/val. z vì vậy học trên state của roulette, không phải state do chính DSAC tạo ra:
    ghi rõ điều này trong báo cáo. Incumbent đầu quỹ đạo có F *tăng* so với nghiệm giai đoạn 1 (SA nhiệt cao nhận
    nghiệm tệ hơn), đó là hành vi của baseline.
-   **Chi phí:** mỗi instance chạy ~15.000 vòng, ~12–15 phút (đo 08/12: 1.000 vòng hết 51–68 s với 2 tiến trình).
-   340 instance với 6 tiến trình ≈ 12–14 giờ. Muốn nhanh hơn: `--limit` (ít instance train hơn) hoặc bỏ độ sâu
-   15.000 (`--depths 0 100 1000 5000`, ~1/3 thời gian).
+   **Chi phí (ước lượng, chưa đo trên instance lớn):** pool trung bình 308 node (song_ban_le ~544 node, chiếm ~60% thời
+   gian), ~20 phút mỗi instance tới độ sâu 15.000; đủ 340 instance ≈ 125 giờ CPU, ~20 giờ với 6 tiến trình. Pilot
+   (`--per_scenario 30`, bỏ 15.000) ≈ 3 giờ collect (đo 09/12: instance song bán lẻ 376–589 s tới độ sâu 5.000 với 6
+   tiến trình). Bổ sung 15.000 sau đó chỉ chạy thêm ~10.000 vòng mỗi instance nhờ ảnh chụp.
 3. Chưa có đặc trưng toàn cục của nghiệm trong z (số xe / N\*, tổng SPLIT, tổng OT); một phần đã có trong phi.
 4. Logic routing đã nằm trong `alns/vrp/` (05/12/2026). Các lỗi còn lại của ALNS legacy: xem `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md`.
 5. Các hyperparameter trong `config.yaml` chưa được tune. Checkpoint có loss tốt chỉ chứng minh điều đó trên auxiliary task, không chứng minh DSAC sẽ tốt hơn.

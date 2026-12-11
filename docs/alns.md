@@ -1,6 +1,6 @@
 # ALNS — Thông số đã chốt
 
-**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.24
+**Ngày chốt:** 05–06/12/2026 · **Phiên bản:** 1.25
 **Phạm vi:** routing contract của `SAC-ALNS/alns/`. Baseline roulette ALNS, môi trường DSAC (`sacd/env.py`) và nhãn pretrain GAT đều phải dùng đúng các thông số này.
 **Liên quan:** `docs/ALNS_REMEDIATION_ROADMAP_v1.0.md` (lộ trình sửa code), `SAC-ALNS/config/alns_contract.yaml` (file cấu hình máy đọc), tài liệu project `claude/data-scope-decisions.md` (phạm vi và cách dựng dữ liệu).
 
@@ -172,7 +172,7 @@ Thời lượng tuyến tối đa 720 phút (D23, ràng buộc cứng). Từ 480
 Việc cần làm khi chốt báo cáo:
 1. Lấy chi phí thật (chi phí mỗi km, tiền làm thêm mỗi phút) hoặc ghi rõ đây là giả định.
 2. ~~Chọn `c_s` từ dữ liệu~~: đã làm (mục 3.6). Chạy lại kiểm tra trên code chính khi xong GĐ2–GĐ5.
-3. Phân tích độ nhạy, ít nhất `c_ot ∈ {0.1, 0.5, 1.0}`.
+3. Phân tích độ nhạy, ít nhất `c_ot ∈ {0.1, 0.5, 1.0}`: công cụ ở `SAC-ALNS/sen_anl/` (`sen_anl.run`, `sen_anl.compare`; v1.25), chưa chạy.
 4. Báo cáo riêng từng thành phần (số xe, số lần tách, km, phút overtime), không chỉ F.
 
 ### 3.4. F được dùng ở đâu
@@ -531,6 +531,7 @@ Kiểm tra đã chạy: `tests/check_fastinsert.py` (109.459 phép chèn, 0 sai 
 | 06/12/2026 | v1.6: **chốt `c_s = 20`, `γ = 2000`** (D17) từ hiệu chỉnh trên 3 ngày thật; D16 phạt tách chỉ ở giai đoạn 2; thêm mục 3.6 (phương pháp, số liệu, đánh đổi cho báo cáo) |
 | 06/12/2026 | v1.7: D18 chốt time window theo loại khách làm giả định mô hình; D19 trần 100 lần ghé bị xóa áp cho mọi degree, kèm hệ quả: ngày > 200 node còn ít hơn 5 mức khác nhau |
 | 07/12/2026 | v1.8: **code xong đợt sửa gộp** (mục 6). Thêm D20 (chia phần lũy thừa 2 cho D10b), D21 (chi phí chèn của repair), D22 (giai đoạn 2 được tách nếu lợi hơn c_s); mục 2.3 theo code; mục 3.7 kết quả baseline trên 8 ngày thật; mục 5 thêm vấn đề tuyến ~20 giờ ngày T2/T4 |
+| 10/12/2026 | v1.25: thêm `SAC-ALNS/sen_anl/` (độ nhạy c_ot): chạy baseline với `objective.overtime` khác contract (id đổi theo, cache giai đoạn 1 riêng), bảng so sánh từng thành phần. `twostage.main` tách thành `load_real_days` + `run_days` (hành vi không đổi) |
 | 10/12/2026 | v1.24: `twostage.lns` thêm tham số tùy chọn `best` (chạy tiếp quỹ đạo; mặc định như cũ). `GAT/collect.py` lưu ảnh chụp quỹ đạo trong mỗi phần, thêm độ sâu lớn hơn thì chạy tiếp thay vì thu lại từ vòng 0 (kết quả giống hệt) |
 | 09/12/2026 | v1.23: `GAT/collect.py` thêm mẫu phân tầng theo kịch bản (`collect.per_scenario`, chỉ train), lưu từng instance + chạy tiếp theo chữ ký cấu hình (`<output>_parts/`); `GAT/pretrain.py` thêm `--data`, `--checkpoint_dir`, `--epochs`. Pilot GAT: 30 train mỗi kịch bản + 40 val, độ sâu 0–5.000 (`docs/changes_2026-12-08.md` mục 10) |
 | 09/12/2026 | v1.22: mục **3.9 baseline roulette chính thức** (8 ngày × 5 seed, 40/40 hợp lệ): bảng F / km / tách / OT / hội tụ / toán tử / cấu trúc tuyến; đánh giá ALNS đủ ổn làm mốc, chuyển sang GAT |

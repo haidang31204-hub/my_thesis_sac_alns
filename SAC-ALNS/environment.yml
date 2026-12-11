@@ -19,5 +19,6 @@ dependencies:
   - pandas            # alns/vrp/real_instances.py (đọc thư viện HCM), plot_results.py
   - matplotlib        # plot_results.py
   - tensorboard       # log của DSAC
+  - folium            # Visualize/maps.py (bản đồ tuyến tương tác)
   - pip:
       - torch>=2.0

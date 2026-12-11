@@ -30,7 +30,7 @@ sac:
   memory_size: 100000
   gamma: 0.99
   multi_step: 1
-  target_entropy_ratio: 0.98  # cần tune {0.3, 0.5, 0.7, 0.98}, ghi đè bằng train.py --target_entropy_ratio (mục 1)
+  target_entropy_ratio: 0.3   # CHỐT 11/12/2026 sau khi tune {0.3, 0.5, 0.7, 0.98} trên val (docs/tunetargetentropy.md)
   start_steps: 2000           # số bước chọn action ngẫu nhiên (trong mask) trước khi học
   update_interval: 1
   target_update_interval: 1   # chỉ dùng khi tau = 0 (hard copy)

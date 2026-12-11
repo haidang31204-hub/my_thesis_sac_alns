@@ -78,7 +78,7 @@ Env (train) và `PolicySelector` (đánh giá) dựng φ bằng cùng hàm: env 
 ### 2.2. Agent (`sacd/agent/sacd.py`, `sacd/model.py`)
 
 - Policy và 2 critic là MLP 2 lớp ẩn 256; logit của action bị mask = −1e9.
-- Entropy mục tiêu = ratio · log(72); α tự học. `ratio` mặc định 0,98 trong `config/sacd.yaml`, **cần tune** {0,3; 0,5; 0,7; 0,98}: `python train.py ... --target_entropy_ratio 0.5` (mục 9.1). Thư mục log có hậu tố `-te<ratio>`; tensorboard có thêm `stats/entropy_ratio` = entropy / log|A| để so trực tiếp với ratio.
+- Entropy mục tiêu = ratio · log(72); α tự học. **ratio = 0,3 (chốt 11/12/2026)** sau khi tune {0,3; 0,5; 0,7; 0,98} trên 40 instance val: báo cáo đầy đủ ở `docs/tunetargetentropy.md`. Vẫn ghi đè được bằng `train.py --target_entropy_ratio`. Thư mục log có hậu tố `-te<ratio>`; tensorboard có `stats/entropy_ratio` = entropy / log|A| để so trực tiếp với ratio.
 - Replay 100.000, batch 128, γ = 0,99, soft update τ = 0,005, 2.000 bước đầu chọn ngẫu nhiên trong mask.
 - Checkpoint lưu `agent_config.json` gồm `registry_id`, `objective_id`, `obs_dim`, `mode`, `encoder_artifact_id`, và từ 08/12 thêm `reward_id`, `reward`, `phi_names`, `target_entropy_ratio`, `target_entropy`; **loader từ chối** checkpoint làm với registry / objective / GAT / reward / φ khác. Checkpoint trước 08/12 (φ 12 chiều) không nạp được nữa.
 - Eval trên val (từ 10/12, mục 10): chạy cả argmax và stochastic; chỉ số = % cải thiện trung bình so với F0; lưu `model/best_argmax/`, `model/best_stochastic/`, `model/final/`; kèm mốc roulette / RAN (`val_reference.csv`, `eval_instances.csv`). `agent_config.json` ghi `best_eval_improvement_pct` của từng cách.
@@ -131,6 +131,7 @@ python -m alns.vrp.twostage --seeds 5 --selector random --name ran            # 
 python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best_argmax --seeds 5
 python -m sacd.evaluate --mode standalone --checkpoint logs/standalone/<run>/model/best_stochastic --stochastic --seeds 5
 python -m sacd.evaluate --mode frozen_gat --checkpoint logs/frozen_gat/<run>/model/best_argmax --seeds 5
+python -m sacd.evaluate --mode standalone --checkpoint <...>/best_argmax --seeds 2 --seed_start 3   # chạy bù / chia seed 3, 4
 ```
 
 ---
@@ -173,6 +174,8 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 | 07/12/2026 | Đợt sửa gộp ALNS (`docs/alns.md` v1.8): 90 action; objective v17 (bỏ phạt xe, thêm SPLIT); DSAC chỉ ở giai đoạn 2, bắt đầu từ nghiệm giai đoạn 1 (cache dùng chung); dữ liệu thật mặc định; `n_ref` 20 → 500; GAT `L_ref` 1 → 30 km, `H_ref` → 1.440 phút; checkpoint DSAC lưu `objective_id`, GAT so khớp đủ trọng số objective |
 | 07/12/2026 | Sửa lỗi env đọc cache giai đoạn 1 khi thêm cap 720 phút (thiếu khối `data`): env nhận thêm `data_cfg` |
 | 07/12/2026 | **D27**: `sacd/selector.py` + `sacd/evaluate.py` — DSAC đánh giá trong cùng vòng lặp `lns` với baseline; env train dùng cùng SA với baseline (T0 Ropke, làm nguội tự chỉnh); bỏ `env.sa`; xóa `sacd/agent/shared_sacd.py` và các file chuyển tiếp trong `GAT/` |
+| 11/12/2026 | `sacd.evaluate --seed_start` (như `twostage`): chạy seed `seed_start .. seed_start+seeds-1`, dùng để chạy bù seed thiếu hoặc chia seed ra nhiều terminal; mặc định 0 nên lệnh cũ không đổi |
+| 11/12/2026 | **Chốt target entropy ratio = 0,3** (`config/sacd.yaml`), báo cáo `docs/tunetargetentropy.md`: 0,3 tốt nhất ở cả argmax (TB 35k–65k 20,37%) và stochastic (20,24%), hơn 0,5 / 0,7 có ý nghĩa khi lấy mẫu; 0,98 làm α tăng tới 264, critic phân kỳ, không hơn chọn ngẫu nhiên |
 | 10/12/2026 | Mục 10.5–10.6: `train.py --resume_run` chạy tiếp thật sự (bộ đếm, best, replay buffer `replay.npz`, cắt log trùng, tensorboard `purge_step`); `model/final` lưu sau mỗi eval kèm buffer; quy trình tune 70.000 bước (lần te0.3 đêm 09–10/12 bị máy tắt ở bước ~70.000 được dùng luôn). `--resume` cũ giữ nguyên nghĩa: chỉ nạp trọng số, train mới |
 | 10/12/2026 | Mục 10: eval val theo cả argmax và stochastic, checkpoint `best_argmax` / `best_stochastic` (bỏ `best`); chọn checkpoint theo % cải thiện trung bình (thay F trung bình); mốc roulette / RAN trên val (`sacd/reference.py`, `val_reference.csv`, `eval_instances.csv`); baseline RAN (`twostage.RandomSelector`, `--selector random`); `sac.eval_modes` |
 | 08/12/2026 | D30 (`docs/alns.md` v1.17): bỏ degree 0.5 → 72 action, φ 31 → 30 chiều; checkpoint làm với 90 action bị từ chối |
@@ -186,7 +189,7 @@ Vì không có thử repair trước, mask không giúp tránh action thất b�
 
 | # | Gợi ý | Quyết định | Code |
 |---|---|---|---|
-| 1 | Tune target entropy {0,3; 0,5; 0,7; 0,98} | **Làm** | `--target_entropy_ratio`, log `-te<ratio>`, `stats/entropy_ratio` |
+| 1 | Tune target entropy {0,3; 0,5; 0,7; 0,98} | **Làm; chốt 0,3 (11/12, `docs/tunetargetentropy.md`)** | `--target_entropy_ratio`, log `-te<ratio>`, `stats/entropy_ratio` |
 | 2 | Reward ΔF/F0 | **Làm** | `sacd/env.py`, `config/sacd.yaml`, `REWARD_ID` |
 | 3 | Horizon mismatch: Hybrid / GRLOS-M | **Không** thêm hybrid; chỉ làm nguội theo tỉ lệ; horizon 1.000 để mở | — |
 | 4 | Factorized policy π(d)π(r\|d)π(k\|d,r) | **Không** làm lúc này (chi phí > lợi ích, 9.4) | — |
@@ -356,7 +359,7 @@ Không cần nhắc lại `--mode`, `--seed`, `--target_entropy_ratio`, config: 
 - So sánh công bằng: cả 4 ratio cùng ngân sách bước, cùng seed, cùng tập val và mốc roulette / RAN.
 - Lần te0.3 dùng luôn (eval tới bước 65.000; bước 70.000 chưa eval xong khi máy tắt). Ghi chú điều này khi báo cáo bảng tune: te0.3 có ít hơn 1 lần eval.
 
-**Kết quả te0.3 (seed 0, val 40 instance, 100 vòng; roulette 15,9%, RAN 16,4%):**
+**Kết quả te0.3 (seed 0, val 40 instance, 100 vòng; roulette 15,6%, RAN 16,3%):**
 
 | Bước | argmax: cải thiện / so roulette | stochastic: cải thiện / so roulette |
 |---|---|---|
@@ -364,3 +367,14 @@ Không cần nhắc lại `--mode`, `--seed`, `--target_entropy_ratio`, config: 
 | 25.000 | 19,8% / −4,8% | 18,8% / −3,7% |
 | 50.000 (best cả hai) | 21,2% / −6,6% | 20,8% / −6,2% |
 | 65.000 | 20,3% / −5,5% | 20,6% / −5,9% |
+
+**Kết quả tune 4 giá trị (11/12/2026)** — chi tiết, hình và kiểm định: `docs/tunetargetentropy.md`.
+
+| Ratio | argmax: tốt nhất / TB 35k–65k | stochastic: tốt nhất / TB 35k–65k | Ghi chú |
+|---|---|---|---|
+| **0,3** | **21,19% / 20,37%** | **20,77% / 20,24%** | chọn; argmax ≈ stochastic (p = 0,77) |
+| 0,5 | 20,91% / 20,00% | 20,54% / 19,64% | |
+| 0,7 | 20,65% / 20,12% | 20,19% / 19,23% | |
+| 0,98 | 15,56% / 10,24% | 16,40% / 15,16% | α → 264, Q → ~33.000: critic phân kỳ |
+
+Mốc val: roulette 15,58%, RAN 16,29%. **Chốt ratio = 0,3**; cấu hình cuối: 100.000 bước × seed 0, 1, 2.
