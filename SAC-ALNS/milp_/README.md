@@ -2,11 +2,11 @@
 
 A mixed-integer formulation of the same problem as the ALNS (decisions D1–D31 in `../docs/alns.md`, implemented in
 `alns/vrp/routing.py`). It serves two purposes: a precise definition of the model, and a check that the ALNS code
-computes feasibility and the objective correctly. Real instances (80–640 visits) are far too large for a MILP, so the
+computes feasibility and the objective correctly. Real instances (83–637 nodes) are far too large for a MILP, so the
 ALNS remains the solver used for all results.
 
 The formulation is solved with PuLP and its bundled CBC solver (PuLP 2.9; the 4.x versions changed the API and have
-not been tried). Install PuLP into the project environment once.
+not been tried). PuLP is included in `environment.yml` and `requirements.txt`.
 
 ## How it works
 

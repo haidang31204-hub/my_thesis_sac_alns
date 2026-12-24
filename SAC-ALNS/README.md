@@ -31,11 +31,14 @@ between methods is the rule that picks the next operator.
 | RAN | Destroy, repair and degree drawn uniformly at random, no learning |
 | DSAC, standalone | SAC-Discrete agent; the state is a 30-dimensional vector of search features (progress, temperature, cost ratios, recent outcomes, recent operator use) |
 | DSAC, frozen GAT | Same agent; the state is the search features concatenated with a 128-dimensional embedding of the current solution produced by a pretrained graph attention network whose weights are frozen |
-| DSAC, end-to-end GAT | Same as above, but the encoder keeps training on the critic loss (experimental, see `e2e/`) |
+| DSAC, end-to-end GAT | Same as above, but the encoder keeps training on the critic loss (see `e2e/`) |
 
 The standalone agent doubles as the "DSAC without GAT" ablation.
 
 ## Repository layout
+
+Folders and files marked as data, results, logs or `docs/` are not part of the public repository, because they are
+derived from company records.
 
 | Folder / file | Content |
 |---|---|
@@ -119,8 +122,8 @@ One ALNS iteration is exactly one transition in the replay buffer; an episode en
 
 The main limitations of the study (data, objective weights, statistical power, timing) are collected in
 `../docs/limitation.md`. Two points matter when running the code: checkpoints and GAT data created with an older
-contract cannot be loaded, and run times depend strongly on instance size (from about 20 ms to about 45 ms per ALNS
-iteration on a two-core machine).
+contract cannot be loaded, and run times depend strongly on instance size (from about 10 ms to about 95 ms per ALNS
+iteration).
 
 ## References
 
@@ -128,4 +131,5 @@ iteration on a two-core machine).
 2. Ropke, S., & Pisinger, D. (2006). An adaptive large neighborhood search heuristic for the pickup and delivery
    problem with time windows. *Transportation Science*, 40(4), 455–472.
 3. Brody, S., Alon, U., & Yahav, E. (2022). How attentive are graph attention networks? ICLR.
-4. Schaul, T., et al. (2015). Prioritized experience replay. arXiv:1511.05952.
+4. Schaul, T., et al. (2015). Prioritized experience replay. arXiv:1511.05952. (Implemented in `sacd/memory/per.py`
+   but not used in the thesis: `use_per: false`.)

@@ -35,7 +35,7 @@ performance benchmark.
 
 The stage-1 solution already has F = 132.76 and stage 2 never improves it before early stopping. This instance
 therefore cannot distinguish operator selectors; it only verifies the model and the integration. The policies were
-trained on instances with 100–600 visits, while here each iteration removes only one or two visits and many actions
+trained on instances with 100–600 nodes, while here each iteration removes only one or two nodes and many actions
 are equivalent, so the controller results say nothing about policy quality.
 
 ## Reproducing

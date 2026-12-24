@@ -25,3 +25,4 @@ dependencies:
   - openpyxl          # reads the original Excel files when rebuilding the data library (Data/)
   - pip:
       - torch>=2.15
+      - pulp==2.9.0   # milp_/ (MILP with the bundled CBC solver)

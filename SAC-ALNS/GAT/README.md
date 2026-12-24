@@ -34,7 +34,7 @@ lies above zero. The result is written to `pretraining_metrics.json`.
 
 ## Graph and model
 
-Each visit is a node with 20 features; edges carry 9 features. Edges connect every node to its 16 nearest
+Each node has 20 features; edges carry 9 features. Edges connect every node to its 16 nearest
 neighbours (by distance), to the depot, to other parts of the same customer, to other customers of the same site,
 and along the routes in both directions. Continuous channels are standardised with statistics fitted on the
 training set only.

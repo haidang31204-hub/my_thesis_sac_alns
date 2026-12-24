@@ -5,3 +5,4 @@ pandas
 matplotlib
 tensorboard
 folium
+pulp==2.9.0
