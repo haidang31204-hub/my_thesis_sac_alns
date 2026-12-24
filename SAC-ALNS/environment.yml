@@ -1,0 +1,27 @@
+# Miniconda environment for GAT-DSAC-ALNS (GAT + DSAC + ALNS), matching the thesis_env2 environment in use.
+#
+#   conda env create -f environment.yml
+#   conda activate thesis_env2
+#
+# Update an existing environment after editing this file:
+#   conda env update -n thesis_env2 -f environment.yml --prune
+#
+# Versions as in thesis_env2 (used for every baseline / DSAC / GAT / e2e run): numpy 2.4.6, pandas 3.1.2,
+# pyyaml 6.0.4, matplotlib 3.11.2, tensorboard 2.22.0, folium 1.0.0, torch 2.15.0 (CPU).
+# PyTorch is installed with pip (CPU build on Windows). NVIDIA GPU: install the CUDA build from https://pytorch.org/get-started/locally/
+# Colab (e2e/COLAB.md) uses Colab's own Python / torch and only installs pyyaml, pandas, tensorboard.
+name: thesis_env2
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - numpy>=2.4
+  - pyyaml>=6.0
+  - pandas>=3.1       # alns/vrp/real_instances.py (reads the HCMC library), plot_results.py
+  - matplotlib>=3.11  # plot_results.py, Visualize/charts
+  - tensorboard>=2.22 # DSAC logs
+  - folium>=1.0       # Visualize/maps.py (interactive route maps)
+  - openpyxl          # reads the original Excel files when rebuilding the data library (Data/)
+  - pip:
+      - torch>=2.15

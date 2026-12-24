@@ -1,0 +1,12 @@
+.vscode/
+logs/
+__pycache__/
+*.log
+*.out
+data/
+GAT/checkpoints/
+# Visualize output (not code)
+Visualize/maps/
+Visualize/charts/
+Visualize/cache/
+sen_anl/*.pkl

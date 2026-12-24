@@ -1,0 +1,14 @@
+# DSAC + GAT trained end-to-end (additional experiment, docs/gat.md section 8).
+# Reuses all of config/sacd.yaml (contract, env, reward, sac); only overrides the keys below.
+base_config: config/sacd.yaml
+
+gat:
+  checkpoint: GAT/checkpoints/gat_pilot   # encoder initialisation (passed gate A)
+  encoder_lr: 1.0e-4                      # encoder lr (fine-tuning, smaller than the MLP lr of 3e-4)
+  z_scale: 0.11                           # LayerNorm on the z block × 0.11 (as in delta_ln: z and phi with equal variance at the start)
+  graph_cache_mb: 2048                    # in-RAM cache of built graphs (LRU)
+  max_edges_per_chunk: 250000             # the encoder runs in groups of at most this many edges (24 GB GPU: ~4 GB per group); gradient unchanged
+
+sac:                                      # overrides sac of sacd.yaml; chosen after running --bench on Colab
+  batch_size: 128
+  update_interval: 1

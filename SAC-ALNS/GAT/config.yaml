@@ -1,0 +1,54 @@
+# Configuration of the GAT package (phase A: data collection + GAT pretraining).
+# data / actions / objective come from the shared routing contract:
+contract: config/alns_contract.yaml
+# Values below are defaults.
+
+# ---------- Data collection (behaviour policy = stage-2 roulette baseline) ----------
+collect:
+  output: GAT/data/gat_records.pkl
+  # States are taken along the stage-2 trajectory of the roulette baseline (same lns, SA, cooling over 25,000 iterations;
+  # only no_improve is off). The real baseline stops at ~7,000-22,000 iterations (results/20261208-15*_baseline_*).
+  depths: [0, 100, 1000, 5000, 15000]   # stage-2 iterations at which states are taken
+  states_per_depth: 4         # 4 incumbents per depth: iterations D, D+5, D+10, D+15
+  record_every: 5
+  probes_per_state: 6         # actions tried per state (on a copy, separate RNG)
+  splits: [train, val]        # the 8 real days (test) are not collected; pretraining only uses train/val
+  per_scenario: null          # stratified sample: at most k TRAIN instances per scenario (pilot: 30); val always in full
+  workers: 1                  # parallel processes (one instance per process)
+  seed: 0
+  stage1_cache: data/stage1_cache.pkl   # precomputed stage-1 solutions; computed during collection if missing
+
+# ---------- Graph schema ----------
+graph:
+  schema_id: routing_graph_v2_sparse
+  knn_k: 16                   # each node receives edges from its 16 nearest nodes (km); + depot, same customer/site, route arcs
+  L_ref: 30.0                 # distance scale, km (real HCMC data; generated [0,1] data uses 1.0)
+  H_ref: 1440.0               # time scale, minutes (null = length of the depot window)
+
+normalizer:
+  standardize: true           # standardise (x - mean)/std of the continuous channels, fitted on train
+
+# ---------- Encoder ----------
+encoder:
+  node_dim: 20                # = len(GAT/schema.py NODE_FEATURES)
+  edge_dim: 9                 # = len(EDGE_FEATURES)
+  hidden_dim: 64
+  num_layers: 2
+  heads: 4
+  attention_dropout: 0.1
+  embedding_dim: 128
+
+heads:
+  action_dim: 32
+
+# ---------- Pretrain ----------
+pretrain:
+  checkpoint_dir: GAT/checkpoints/gat_v2   # schema v2 (sparse graph); the old gat_v1 cannot be loaded
+  epochs: 30
+  max_nodes_per_batch: 6000   # add states to a batch until the total node count exceeds this (instead of batch_size)
+  lr: 0.001
+  weight_decay: 0.0
+  lambda_delta: 1.0           # relative delta label (F(S_t) - F(S')) / F(S_t), further divided by c_delta
+  device: cpu
+  seed: 0
+  gate_bootstrap: 2000        # gate A: number of bootstrap resamples over states (GAT/gate.py)

@@ -1,0 +1,84 @@
+# Routing contract shared by ALNS, GAT and DSAC.
+# Changing anything in this file => registry/objective/split change =>
+# data must be collected again, the GAT pretrained again and DSAC trained again (loaders reject old checkpoints).
+# Chosen values and their rationale: docs/alns.md (v1.28).
+
+# ---------- Data ----------
+# Default: real HCMC data (alns/vrp/real_instances.py). If pool.json does not exist it is generated
+# (300 train + 40 val from the customer library, the 8 real days are test only).
+data:
+  pool: data/pool.json
+  library_root: ../Data/Transcational Data
+  pool_size: {train: 300, val: 40}
+  split_mode: prefix          # train_* / val_* / test_* by name
+  max_route_duration: 720     # D23: HARD limit on route duration (return - departure) <= 12 h; null = unlimited
+  split_min_part_m3: 0.5      # D10b: split NPP customers into parts d/2, d/4, ... (smallest part <= 0.5 m³)
+                              # so ALNS can split them across vehicles; null = no split (only the mandatory split above 16 m³)
+  pool_fit_days: [17.09.2026, 18.09.2026, 21.09.2026, 22.09.2026, 24.09.2026]
+                              # D31: the pool generator (demand, customer frequency, scenario size) is fitted only
+                              # on these days; 19/09, 23/09, 25/09 are held-out test days. null = all 8 days
+  site_key: point_id          # D28: customer ids with the same point_id (same delivery address) form one site: on one vehicle
+                              # they must be consecutive and the fixed 15 min is charged once; null = site by customer_key
+  instance_dir: null          # (legacy) folder of PPO-ALNS style *.pkl files; used when pool = null
+  generate:                   # (legacy) used when pool = null and instance_dir = null: R-type instances in [0,1]
+    num_instances: 30
+    dimension: 21
+    capacity: 20
+    max_demand: 8
+    min_window_width: 2
+    max_window_width: 8
+    max_travel_time: 48
+  split: {train: 0.7, val: 0.15, test: 0.15}   # only used when split_mode is not prefix
+  seed: 0
+
+# ---------- Action registry (shared by the baseline, GAT and DSAC) ----------
+# 6 destroy x 3 repair x 4 degree = 72 actions (docs/alns.md section 2; D2, D3, D30).
+# Operator order defines action_id: do NOT change it once checkpoints exist.
+actions:
+  destroy: [random_customer_removal, random_route_removal, string_removal,
+            worst_removal, sequence_removal, related_removal]
+  repair: [greedy_repair, criticality_repair, regret_repair]
+  degrees: [0.10, 0.20, 0.30, 0.40]   # D30: 0.50 dropped, evidence in docs/improve.md section 1
+  repair_max_tries: 1
+  max_remove: 100             # D19: count = min(ceil(rho*n), 100) for EVERY degree (Ropke & Pisinger 2006)
+  max_vehicles: null          # D8: unlimited; stage 2 is fixed at N* through state.max_routes
+  # Capacity D9 = 16 m³: taken from the data (data["capacity"])
+
+# ---------- Objective (shared by ALNS, SA, delta labels, reward) ----------
+# docs/alns.md section 3:
+#   stage 1: F1 = gamma*|bank| + distance*km + overtime*OT_min          (D16: no c_s)
+#   stage 2: F  = split*SPLIT + distance*km + overtime*OT_min, vehicle count fixed at N*
+# The vehicle count is NOT part of F: it is reduced by the two-stage scheme (alns/vrp/twostage.py).
+# Vehicles depart just in time to reach the first customer at its opening (D4); overtime after 480 min from departure (D6).
+objective:
+  id: v17_s20_d1_ot0.5_g2000
+  split: 20.0                 # c_s, fixed (D17)
+  distance: 1.0               # c_d, fixed as a modelling assumption (the natural unit of F; docs/alns.md section 3.3)
+  overtime: 0.5               # c_ot, fixed as a modelling assumption (D7); results are insensitive within [0.1, 1.0], section 3.10
+  overtime_after: 480         # minutes from the vehicle's departure (D6)
+  gamma: 2000.0               # γ per customer in the request bank, fixed (D17)
+
+# ---------- Two-stage search (shared by every method, D12) ----------
+# Stage 1 is identical for the baseline and DSAC => every method starts stage 2 from the same N*.
+search:
+  stage1:
+    phi: 25000                # total stage-1 iterations (Ropke: 25,000)
+    tau: 2000                 # stop an attempt after tau iterations without a smaller bank (Ropke: 2,000)
+    min_bank: 0               # ... while the bank still holds >= min_bank customers. Ropke: 5; 0 = also stop early when
+                              # stuck with 1-4 customers (docs/alns.md section 9.6, D25)
+    cooling: auto             # auto: c = end_temp_frac^(1/iterations) (D24); or a fixed number (Ropke: 0.99975)
+    end_temp_frac: 0.002      # final temperature = 0.2% of T0 (= Ropke's 0.99975^25000)
+  stage2:
+    iterations: 25000         # maximum (roulette baseline); DSAC uses env.horizon
+    cooling: auto             # D24
+    end_temp_frac: 0.002
+    no_improve: 5000          # D25: stop after 5,000 iterations without a better best; null = off
+    time_limit_sec: null      # D25: time limit in seconds for stage 2 (equal-time comparison); null = off
+  trace_every: 100            # write the convergence trace every n iterations (results/runs/*.json)
+  start_temp:                 # Ropke 3.5: a solution 5% worse is accepted with probability 0.5 (γ = 0)
+    worse_pct: 0.05
+    accept_prob: 0.5
+  roulette:                   # baseline (Ropke 3.4): scores for new best / better than current / accepted worse
+    scores: [33, 9, 13]
+    reaction: 0.1
+    segment: 100

@@ -1,0 +1,26 @@
+# Only code and READMEs are published. Everything below stays local.
+Data/
+docs/
+Claude outputs/
+.vscode/
+CLAUDE.md
+*.bundle
+publish_clean_repo.ps1
+SAC-ALNS/cleanup_sac_alns.ps1
+SAC-ALNS/report.md
+SAC-ALNS/results/
+SAC-ALNS/logs/
+SAC-ALNS/data/
+SAC-ALNS/GAT/data/
+SAC-ALNS/GAT/checkpoints/
+SAC-ALNS/GAT/requirements.txt
+SAC-ALNS/Visualize/thesis/
+SAC-ALNS/milp_/*.json
+SAC-ALNS/milp_/results/
+SAC-ALNS/prototype_test/data/
+SAC-ALNS/prototype_test/results/
+SAC-ALNS/sen_anl/results/
+SAC-ALNS/sen_anl/*.csv
+SAC-ALNS/sen_anl/*.pkl
+__pycache__/
+*.pyc

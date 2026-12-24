@@ -1,0 +1,47 @@
+# DSAC configuration for ALNS.
+# data / actions / objective / search are read from the shared routing contract
+# (config/alns_contract.yaml) so ALNS, GAT and DSAC use the SAME instance split,
+# action registry and objective.
+# Values below are defaults; the tuned ones are marked.
+
+contract: config/alns_contract.yaml
+
+env:
+  horizon: 100                # M complete ALNS iterations per episode
+  horizon_is_terminal: true   # true: the end of the M steps is terminal (no bootstrap); false: truncation
+  # SA: identical to the baseline (contract search: Ropke T0, self-tuning cooling over the horizon), D27
+  reward:                     # R = scale·[ΔF/F0 + beta·1(new best) − lambda·1(fail)], docs/dsac.md section 2
+    beta_best: 0.002          # new-best bonus = 0.2% of F0
+    lambda_fail: 0.002        # failed-repair penalty = 0.2% of F0
+    scale: 100.0              # 1 reward unit = 1% of F0 (day 19, random actions: median |ΔF/F0| 0.5%, p90 3.4%)
+  history_window: 10
+  n_ref: 500                  # instance-size normalisation in phi (real days reach ~500 visits)
+  stage1_cache: data/stage1_cache.pkl   # precomputed stage-1 solutions (alns.vrp.twostage); null = compute at reset
+  eps: 1.0e-6
+
+gat:                          # only used with --mode frozen_gat
+  checkpoint: GAT/checkpoints/gat_v2
+  device: cpu
+  z_mode: raw                 # raw = [z || phi] (gate B); delta_ln = [z - z0 || phi] + LayerNorm on the z block (--z_mode, docs/gat.md section 7)
+  z_scale: 0.11               # delta_ln: factor after LayerNorm = sqrt(total phi variance / 128); total phi variance = 1.55
+                              # measured on standalone replay seeds 0 / 1 → the z and phi blocks contribute equal variance in the first layer
+
+sac:
+  num_steps: 100000           # total ALNS iterations (not Atari frames)
+  batch_size: 128
+  lr: 0.0003
+  memory_size: 100000
+  gamma: 0.99
+  multi_step: 1
+  target_entropy_ratio: 0.3   # tuned over {0.3, 0.5, 0.7, 0.98} on val (docs/tunetargetentropy.md)
+  start_steps: 2000           # random actions (within the mask) before learning starts
+  update_interval: 1
+  target_update_interval: 1   # only used when tau = 0 (hard copy)
+  tau: 0.005                  # soft update
+  use_per: false
+  dueling_net: false
+  hidden_dim: 256
+  num_eval_episodes: null     # null = all validation instances
+  log_interval: 10
+  eval_interval: 5000
+  eval_modes: [argmax, stochastic]   # evaluate on val with both selection modes, checkpoints best_argmax / best_stochastic (docs/dsac.md section 10)
